@@ -444,6 +444,10 @@ body.mode-on .col:hover,body.mode-on .tile:hover,body.mode-on .month .c:hover{ou
 .ev-cals{display:flex;flex-wrap:wrap;gap:6px}
 .calchip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 11px;display:inline-flex;gap:7px;align-items:center;font-weight:600;font-size:.86em;color:var(--fg)}
 .calchip i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.ev-quick{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.ev-quick[hidden]{display:none}
+.ev-quick::-webkit-scrollbar{display:none}
+.qchip{flex:none;border:0;border-radius:999px;padding:7px 13px;font-weight:700;font-size:.86em;background:var(--c);color:var(--ci);min-height:34px}
 .calchip[aria-pressed="true"]{background:var(--c);border-color:var(--c);color:var(--ci)}
 .calchip[aria-pressed="true"] i{background:var(--ci)}
 .ev-morebtn{justify-self:start;border:0;background:transparent;color:var(--accent);font-weight:600;padding:2px 0}
@@ -998,6 +1002,7 @@ html.strong .col.tcol{background-color:color-mix(in srgb,#5fd3b0 12%,var(--surfa
       <div class="ev-scope" id="ev-scope" hidden role="group" aria-label="Änderung gilt für"><button type="button" data-scope="one" aria-pressed="true">Nur dieser Termin</button><button type="button" data-scope="all" aria-pressed="false">Ganze Serie</button></div>
       <div class="ev-top"><span id="ev-h">Neuer Termin</span><input type="date" id="ev-date" required aria-label="Datum"></div>
       <div class="ev-trow"><input id="ev-title" class="ev-title" enterkeyhint="done" placeholder="Was? z. B. Zahnarzt" aria-label="Titel oder Schnelleingabe" required autocomplete="off"><button type="button" class="ev-mic" id="ev-mic" data-s="idle" aria-label="Termin sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="mic-ring" aria-hidden="true"></span></button></div>
+      <div class="ev-quick" id="ev-quick" role="group" aria-label="Häufige Termine" hidden></div>
       <div class="ev-hint" id="ev-hint" hidden></div>
       <div class="ev-span" id="ev-span" hidden>Bis <input type="date" id="ev-edate" aria-label="Letzter Tag"><span id="ev-days" class="num"></span></div>
       <div class="ev-when" id="ev-times">
@@ -1721,8 +1726,34 @@ function openEditor(e,ds){
   evColor=e?colorTarget(e).color||null:null;$("ev-colpop").hidden=true;$("ev-colbtn").setAttribute("aria-expanded",false);showEvColor();
   const esh=$("ev-scrim").querySelector(".sheet"),ec=e?colOf(e):"";esh.classList.toggle("tinted",!!e);esh.style.setProperty("--c",ec||"transparent");
   $("ev-tpick").hidden=true;$("ev-tbtn").setAttribute("aria-expanded",false);$("ev-tbtn2").setAttribute("aria-expanded",false);
-  $("ev-scrim").hidden=false;setTimeout(()=>{if(!e)$("ev-title").focus();checkWarn()},60);
+  fillQuickTpl(!e&&!ro);$("ev-scrim").hidden=false;setTimeout(()=>{if(!e)$("ev-title").focus();checkWarn()},60);
 }
+/* ---------- Häufige Termine als Schnellknöpfe (z. B. «Crossfit» mit Farbe, Kalender und Dauer) ---------- */
+let qTpl=[];
+function quickTpls(){
+  const since=new Date();since.setDate(since.getDate()-180);const lim=ymd(since),by=new Map();
+  S.ev.forEach(o=>{if(!o||o.allDay||o.pof||!o.title||!o.start||!o.end||RO(o.cal)||isBd(o))return;
+    if(!o.rep&&(o.date||"")<lim)return;
+    const k=o.title.trim().toLowerCase();if(!k)return;
+    const a=mins(o.start),b=mins(o.end),dur=b>a?b-a:b+1440-a;
+    const g=by.get(k)||{n:0,last:""};g.n+=o.rep?3:1;
+    if((o.date||"")>=g.last){g.last=o.date||"";g.title=o.title.trim();g.cal=o.cal;g.color=o.color||null;g.dur=dur}
+    by.set(k,g)});
+  return [...by.values()].filter(g=>g.dur>0&&g.dur<=720).sort((a,b)=>b.n-a.n||(b.last>a.last?1:-1)).slice(0,8);
+}
+function showQuickTpl(){const box=$("ev-quick"),q=$("ev-title").value.trim().toLowerCase();
+  const l=qTpl.map((t,i)=>[t,i]).filter(([t])=>!q||t.title.toLowerCase().startsWith(q)&&t.title.toLowerCase()!==q);
+  box.innerHTML=l.map(([t,i])=>{const c=t.color||calOf(t.cal).color;return `<button type="button" class="qchip" data-qtpl="${i}" style="--c:${c};--ci:${ink(c)}">${esc(t.title)}</button>`}).join("");
+  box.hidden=!l.length}
+function fillQuickTpl(on){qTpl=on?quickTpls():[];showQuickTpl()}
+$("ev-title").addEventListener("input",()=>{if(qTpl.length)showQuickTpl()});
+$("ev-quick").addEventListener("click",e=>{const b=e.target.closest("[data-qtpl]");if(!b)return;const t=qTpl[+b.dataset.qtpl];if(!t)return;
+  $("ev-title").value=t.title;qActive=false;$("ev-hint").hidden=true;
+  if(S.cals.some(c=>c.id===t.cal)&&!RO(t.cal)){$("ev-cal").value=t.cal;$("ev-cals").querySelectorAll("[data-pickcal]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.pickcal===t.cal))}
+  evColor=t.color||null;showEvColor();
+  if($("ev-allday").checked){$("ev-allday").checked=false}
+  window.KK_dur=t.dur;$("ev-end").value=toMin((mins($("ev-start").value||"09:00")+t.dur)%1440);syncAllday();
+  $("ev-quick").hidden=true;$("ev-title").blur();checkWarn()});
 /* ---------- Schnelleingabe in normaler Sprache ---------- */
 let qDef=null,qActive=false,qMan=false;
 const WDN=[["so","sonntag"],["mo","montag"],["di","dienstag"],["mi","mittwoch"],["do","donnerstag"],["fr","freitag"],["sa","samstag"]];
