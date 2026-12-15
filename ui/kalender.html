@@ -434,7 +434,22 @@ body.mode-on .col:hover,body.mode-on .tile:hover,body.mode-on .month .c:hover{ou
 .evform>*{min-width:0}
 .ev-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .ev-top span{font-size:.78em;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700}
-.ev-top input{border:0;background:var(--surface-2);border-radius:999px;padding:5px 10px;font-weight:600;color:var(--fg)}
+.ev-top input,.ev-dbtn{border:0;background:var(--surface-2);border-radius:999px;padding:5px 12px;font-weight:600;color:var(--fg);font:inherit;font-weight:600}
+.ev-span .ev-dbtn{border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.dpsheet{padding:18px 16px}
+.dp-sum{font-size:1.25em;font-weight:700}
+.dp-tip{color:var(--muted);font-size:.9em;margin-top:3px;min-height:1.3em}
+.dp-nav{display:flex;align-items:center;justify-content:space-between;margin:12px 0 4px}
+.dp-nav button{border:0;background:var(--surface-2);border-radius:999px;width:42px;height:42px;font-size:1.4em;line-height:1;color:var(--fg)}
+.dp-wd,.dp-grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+.dp-wd span{font-size:.78em;color:var(--muted);font-weight:700;padding:6px 0}
+.dp-grid button{border:0;background:none;height:46px;margin:2px 0;font:inherit;font-weight:600;color:var(--fg);border-radius:999px}
+.dp-grid button.td{color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.dp-grid button.in{background:color-mix(in srgb,var(--accent) 22%,transparent);border-radius:0}
+.dp-grid button.a,.dp-grid button.b{background:var(--accent);color:var(--accent-ink);box-shadow:none}
+.dp-grid button.a.s{border-radius:999px 0 0 999px}.dp-grid button.b{border-radius:0 999px 999px 0}
+.dp-act{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
+.dp-act .dp-one{margin-right:auto}.dp-one[hidden]{display:none}
 .ev-title{border:0;border-bottom:2px solid var(--line);background:transparent;font-family:var(--font-display);font-size:1.45em;font-weight:700;padding:4px 2px 8px;width:100%;color:var(--fg);border-radius:0}
 .ev-title:focus{outline:none;border-bottom-color:var(--accent)}
 .ev-when{display:flex;align-items:center;gap:8px}
@@ -861,7 +876,7 @@ body.placing .mic{opacity:0;pointer-events:none}
   .schip,.cchip,.calchip{min-height:34px}
   .sheet input[type=checkbox]{width:22px;height:22px;flex:none}
   .sw{width:32px;height:32px}
-  #ev-date,#ev-rep,#ev-adbtn,.movebtns button,.sheet select{min-height:40px}
+  #ev-dbtn,#ev-rep,#ev-adbtn,.movebtns button,.sheet select{min-height:40px}
   .sr-del{min-width:36px;min-height:36px}
 }
 .td-tag{display:inline-block;font-size:.72em;font-weight:700;color:#e44332;border:1px solid color-mix(in srgb,#e44332 45%,transparent);border-radius:6px;padding:0 5px;margin-right:5px;vertical-align:1px}
@@ -1001,11 +1016,11 @@ html.strong .col.tcol{background-color:color-mix(in srgb,#5fd3b0 12%,var(--surfa
   <div class="sheet evsheet" role="dialog" aria-modal="true" aria-labelledby="ev-h">
     <form id="ev-form" class="evform">
       <div class="ev-scope" id="ev-scope" hidden role="group" aria-label="Änderung gilt für"><button type="button" data-scope="one" aria-pressed="true">Nur dieser Termin</button><button type="button" data-scope="all" aria-pressed="false">Ganze Serie</button></div>
-      <div class="ev-top"><span id="ev-h">Neuer Termin</span><input type="date" id="ev-date" required aria-label="Datum"></div>
+      <div class="ev-top"><span id="ev-h">Neuer Termin</span><button type="button" class="ev-dbtn" id="ev-dbtn" aria-label="Datum wählen"></button><input type="date" id="ev-date" required hidden aria-label="Datum"></div>
       <div class="ev-trow"><input id="ev-title" class="ev-title" enterkeyhint="done" placeholder="Was? z. B. Zahnarzt" aria-label="Titel oder Schnelleingabe" required autocomplete="off"><button type="button" class="ev-mic" id="ev-mic" data-s="idle" aria-label="Termin sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="mic-ring" aria-hidden="true"></span></button></div>
       <div class="ev-quick" id="ev-quick" role="group" aria-label="Häufige Termine" hidden></div>
       <div class="ev-hint" id="ev-hint" hidden></div>
-      <div class="ev-span" id="ev-span" hidden>Bis <input type="date" id="ev-edate" aria-label="Letzter Tag"><span id="ev-days" class="num"></span></div><div class="ev-mdhint" id="ev-mdhint" hidden></div>
+      <div class="ev-span" id="ev-span" hidden>Bis <button type="button" class="ev-dbtn" id="ev-edbtn" aria-label="Letzten Tag wählen"></button><input type="date" id="ev-edate" hidden aria-label="Letzter Tag"><span id="ev-days" class="num"></span></div><div class="ev-mdhint" id="ev-mdhint" hidden></div>
       <div class="ev-when" id="ev-times">
         <div class="tsum"><label class="tbtn" id="ev-tbtn" aria-expanded="false"><span class="tl">Beginn</span><input type="text" id="ev-tstart" class="tin num" inputmode="decimal" enterkeyhint="next" autocomplete="off" maxlength="5" aria-label="Beginn eintippen" value="09:00"></label><label class="tbtn tbtn-end" id="ev-tbtn2" aria-expanded="false"><span class="tl">Ende</span><input type="text" id="ev-tend" class="tin num" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="5" aria-label="Ende eintippen" value="10:00"><small id="ev-tplus" class="tplus" hidden>+1 Tag</small></label><button type="button" class="tgridbtn" id="ev-tgrid" aria-pressed="false" aria-label="Stunden und Minuten zum Antippen zeigen" title="Stunden und Minuten zeigen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="5" rx="1.2"/><rect x="10" y="4" width="5" height="5" rx="1.2"/><rect x="17" y="4" width="4" height="5" rx="1.2"/><rect x="3" y="12" width="5" height="5" rx="1.2"/><rect x="10" y="12" width="5" height="5" rx="1.2"/><rect x="17" y="12" width="4" height="5" rx="1.2"/></svg></button></div>
         <div class="tp-err" id="ev-terr" hidden>Bitte so eingeben: 9, 930, 9:30 oder 13.15</div>
@@ -1042,6 +1057,15 @@ html.strong .col.tcol{background-color:color-mix(in srgb,#5fd3b0 12%,var(--surfa
         <button class="btn primary">Speichern</button>
       </div>
     </form>
+  </div>
+</div>
+<div class="scrim bottom" id="dp-scrim" hidden>
+  <div class="sheet dpsheet" role="dialog" aria-modal="true" aria-labelledby="dp-h">
+    <div class="dp-sum" id="dp-h"></div><div class="dp-tip" id="dp-tip"></div>
+    <div class="dp-nav"><button type="button" id="dp-prev" aria-label="Voriger Monat">‹</button><b id="dp-mon"></b><button type="button" id="dp-next" aria-label="Nächster Monat">›</button></div>
+    <div class="dp-wd" aria-hidden="true"><span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span></div>
+    <div class="dp-grid" id="dp-grid"></div>
+    <div class="dp-act"><button type="button" class="btn dp-one" id="dp-one" hidden>Nur ein Tag</button><button type="button" class="btn" id="dp-cancel">Abbrechen</button><button type="button" class="btn primary" id="dp-ok">Übernehmen</button></div>
   </div>
 </div>
 
@@ -1718,7 +1742,7 @@ function openEditor(e,ds){
   syncAllday();
   const del=$("ev-del");del.hidden=!e||ro;del.classList.remove("armed");del.textContent=ser?"Diesen löschen":"Löschen";
   ["ev-title","ev-cal","ev-date","ev-allday","ev-start","ev-end","ev-loc","ev-notes"].forEach(id=>$(id).disabled=ro);if(ro)$("ev-rep").disabled=true;
-  ["ev-tbtn","ev-tbtn2","ev-adbtn"].forEach(id=>{if($(id))$(id).disabled=ro});$("ev-tstart").readOnly=ro;$("ev-tend").readOnly=ro;$("ev-durs").hidden=ro;
+  ["ev-tbtn","ev-tbtn2","ev-adbtn","ev-mdbtn","ev-dbtn","ev-edbtn"].forEach(id=>{if($(id))$(id).disabled=ro});$("ev-tstart").readOnly=ro;$("ev-tend").readOnly=ro;$("ev-durs").hidden=ro;
   $("ev-move").hidden=ro;
   if(ro) $("ev-h").textContent="Nur lesen · Erinnerung anpassbar";
   const opts=S.cals.filter(c=>!RO(c.id)||ro);
@@ -1851,12 +1875,52 @@ let mdOn=false;
 function syncAllday(){const ad=$("ev-allday").checked,sp=ad||mdOn;$("ev-times").hidden=ad;$("ev-span").hidden=!sp;$("ev-adbtn").setAttribute("aria-pressed",ad);$("ev-mdbtn").setAttribute("aria-pressed",mdOn);
   if(sp&&(!$("ev-edate").value||$("ev-edate").value<$("ev-date").value))$("ev-edate").value=$("ev-date").value;
   const n=sp?Math.round((parse($("ev-edate").value)-parse($("ev-date").value))/864e5)+1:1;$("ev-days").textContent=sp&&n>1?` · ${n} Tage`:"";
-  $("ev-mdhint").hidden=!(mdOn&&!ad);$("ev-mdhint").textContent=n>1?`Jeden Tag ein eigener Block mit dieser Uhrzeit. Für einen Balken oben: «Ganztägig».`:"Wähle den letzten Tag.";checkWarn()}
+  dpLabel();$("ev-mdhint").hidden=!(mdOn&&!ad);$("ev-mdhint").textContent=n>1?`Jeden Tag ein eigener Block mit dieser Uhrzeit. Für einen Balken oben: «Ganztägig».`:"Wähle den letzten Tag.";checkWarn()}
 $("ev-adbtn").addEventListener("click",()=>{$("ev-allday").checked=!$("ev-allday").checked;syncAllday()});
 $("ev-mdbtn").addEventListener("click",()=>{mdOn=!mdOn;if(mdOn){$("ev-allday").checked=false;$("ev-rep").value="";$("ev-untilw").hidden=true;
   if(!$("ev-edate").value||$("ev-edate").value<=$("ev-date").value)$("ev-edate").value=ymd(addDays(parse($("ev-date").value),4))}syncAllday()});
 $("ev-allday").addEventListener("change",syncAllday);
 ["ev-date","ev-edate","ev-start","ev-end"].forEach(id=>$(id).addEventListener("change",()=>{if(id==="ev-date"&&($("ev-allday").checked||mdOn)&&$("ev-edate").value<$("ev-date").value)$("ev-edate").value=$("ev-date").value;syncAllday()}));
+/* ---------- Eigenes Datumsfenster: ersten Tag antippen, für mehrere Tage gleich danach den letzten ---------- */
+function dpFmt(v,y){const d=parse(v);return `${WDS[(d.getDay()+6)%7]}, ${d.getDate()}. ${MON[d.getMonth()].slice(0,3)}.`+(y?` ${d.getFullYear()}`:"")}
+function dpLabel(){const a=$("ev-date").value,b=$("ev-edate").value,sp=($("ev-allday").checked||mdOn)&&b&&b>a;
+  $("ev-dbtn").textContent=a?(sp?`${dpFmt(a)} – ${dpFmt(b)}`:dpFmt(a)):"Datum wählen";$("ev-edbtn").textContent=b?dpFmt(b):"Letzter Tag"}
+{
+  const vd=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value");
+  ["ev-date","ev-edate"].forEach(id=>Object.defineProperty($(id),"value",{configurable:true,get(){return vd.get.call(this)},set(v){vd.set.call(this,v);dpLabel()}}));
+  let A=null,B=null,M=null,fresh=true,endMode=false;
+  const range=()=>!!(B&&B>A);
+  const draw=()=>{const y=M.getFullYear(),m=M.getMonth(),off=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate(),td=ymd(new Date()),r=range();
+    $("dp-mon").textContent=`${MON[m]} ${y}`;let h="";for(let i=0;i<off;i++)h+="<span></span>";
+    for(let d=1;d<=n;d++){const v=ymd(new Date(y,m,d)),c=[v===td?"td":"",v===A?"a":"",v===A&&r?"s":"",r&&v===B?"b":"",r&&v>A&&v<B?"in":""].filter(Boolean).join(" ");
+      h+=`<button type="button" data-dp="${v}" class="${c}" aria-pressed="${v===A||(r&&v===B)}" aria-label="${dpFmt(v,true)}">${d}</button>`}
+    $("dp-grid").innerHTML=h;
+    const k=r?Math.round((parse(B)-parse(A))/864e5)+1:1;
+    $("dp-h").textContent=r?`${dpFmt(A)} – ${dpFmt(B)} · ${k} Tage`:dpFmt(A,true);
+    $("dp-tip").textContent=endMode?"Tippe den letzten Tag an.":r?"Nochmals antippen = neu wählen":fresh?"Tippe den Tag an.":"Mehrere Tage? Jetzt den letzten Tag antippen.";
+    $("dp-one").hidden=!r};
+  const open=end=>{A=$("ev-date").value||ymd(new Date());const e=$("ev-edate").value;B=($("ev-allday").checked||mdOn)&&e>A?e:null;
+    fresh=!end;endMode=!!end;const f=parse(end&&B?B:A);M=new Date(f.getFullYear(),f.getMonth(),1);draw();$("dp-scrim").hidden=false};
+  const close=()=>{$("dp-scrim").hidden=true};
+  $("ev-dbtn").onclick=()=>open(false);
+  $("ev-edbtn").onclick=()=>open(true);
+  $("dp-prev").onclick=()=>{M=new Date(M.getFullYear(),M.getMonth()-1,1);draw()};
+  $("dp-next").onclick=()=>{M=new Date(M.getFullYear(),M.getMonth()+1,1);draw()};
+  $("dp-grid").onclick=e=>{const b=e.target.closest("[data-dp]");if(!b)return;const v=b.dataset.dp;
+    if(endMode&&v>A){B=v;endMode=false}
+    else if(fresh||range()||v<=A){A=v;B=null;fresh=false;endMode=false}
+    else B=v;
+    draw()};
+  $("dp-one").onclick=()=>{B=null;fresh=false;draw()};
+  $("dp-cancel").onclick=close;
+  $("dp-scrim").addEventListener("click",e=>{if(e.target===e.currentTarget)close()});
+  $("dp-ok").onclick=()=>{const r=range();
+    $("ev-date").value=A;$("ev-edate").value=r?B:A;
+    if(r&&!$("ev-allday").checked&&!mdOn){mdOn=true;$("ev-rep").value="";$("ev-untilw").hidden=true}
+    if(!r)mdOn=false;
+    if(typeof qDef!=="undefined"&&qDef){qDef.date=A;qDef.ed=$("ev-edate").value}
+    close();$("ev-date").dispatchEvent(new Event("change"))};
+}
 /* ---------- Einfache Zeitwahl ---------- */
 {
   const DUR=[[15,"15 Min."],[30,"30 Min."],[45,"45 Min."],[60,"1 Std."],[90,"1½ Std."],[120,"2 Std."],[180,"3 Std."],[240,"4 Std."]];

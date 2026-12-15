@@ -152,7 +152,24 @@ console.log("Termine anlegen und ändern");
   await pg.evaluate(() => document.getElementById("ev-form").requestSubmit()); await pg.waitForTimeout(400);
   const kq = await pg.evaluate(`${S}.ev.find(e=>e.title==="Kurs")`);
   check("Knopf «Mehrere Tage»: Bis-Datum und Uhrzeit sichtbar, jeden Tag ein Block", mdv.join() === "false,false,false" && kq && !kq.allDay && kq.rep && kq.rep.f === "d" && kq.rep.until === "2026-10-13", JSON.stringify([mdv, kq]));
-  await pg.evaluate(() => { const k = window._K; k.S.ev = k.S.ev.filter(e => !["Lernen", "Ferien", "Kurs"].includes(e.title)); k.save(); k.render(); });
+  // Eigenes Datumsfenster: ersten und letzten Tag antippen = mehrere Tage
+  await pg.click("#fab"); await pg.waitForTimeout(300);
+  await pg.fill("#ev-title", "Lager");
+  await pg.click("#ev-dbtn"); await pg.waitForTimeout(150);
+  await pg.click('#dp-grid [data-dp="2026-10-20"]'); await pg.click('#dp-grid [data-dp="2026-10-23"]');
+  const dph = await pg.evaluate(() => [document.getElementById("dp-h").textContent, document.querySelectorAll("#dp-grid .in").length]);
+  await pg.click("#dp-ok"); await pg.waitForTimeout(150);
+  const dpv = await pg.evaluate(() => [document.getElementById("dp-scrim").hidden, document.getElementById("ev-span").hidden, document.getElementById("ev-dbtn").textContent]);
+  await pg.evaluate(() => document.getElementById("ev-form").requestSubmit()); await pg.waitForTimeout(400);
+  const lg = await pg.evaluate(`${S}.ev.find(e=>e.title==="Lager")`);
+  check("Datumsfenster: Zeitraum antippen ergibt mehrere Tage", /4 Tage/.test(dph[0]) && dph[1] === 2 && dpv[0] && !dpv[1] && /20\. Okt.*23\. Okt/.test(dpv[2]) && lg && lg.date === "2026-10-20" && lg.rep && lg.rep.f === "d" && lg.rep.until === "2026-10-23", JSON.stringify([dph, dpv, lg]));
+  await pg.click("#fab"); await pg.waitForTimeout(300);
+  await pg.click("#ev-dbtn"); await pg.waitForTimeout(150);
+  await pg.click('#dp-grid [data-dp="2026-10-15"]'); await pg.click("#dp-ok"); await pg.waitForTimeout(150);
+  const one = await pg.evaluate(() => [document.getElementById("ev-date").value, document.getElementById("ev-span").hidden]);
+  check("Datumsfenster: ein Tag antippen ändert nur das Datum", one.join() === "2026-10-15,true", JSON.stringify(one));
+  await closeAll(pg);
+  await pg.evaluate(() => { const k = window._K; k.S.ev = k.S.ev.filter(e => !["Lernen", "Ferien", "Kurs", "Lager"].includes(e.title)); k.save(); k.render(); });
 
   // Zeitwahl: Dauer bleibt, Weiterschreiben setzt nichts zurück
   await pg.click("#fab"); await pg.waitForTimeout(300);
