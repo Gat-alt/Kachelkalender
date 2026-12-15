@@ -133,6 +133,27 @@ console.log("Termine anlegen und ändern");
   const z = await pg.evaluate(`${S}.ev.find(e=>e.title==="Testtermin")`);
   check("Schnelleingabe: Tag, Beginn und Dauer", z && z.date === "2026-10-09" && z.start === "14:00" && z.end === "16:00", JSON.stringify(z));
 
+  // Mehrere Tage mit Uhrzeit: jeden Tag ein Block
+  await pg.click("#fab"); await pg.waitForTimeout(300);
+  await pg.type("#ev-title", "Lernen 12.10.-16.10. 8 bis 5");
+  await pg.evaluate(() => document.getElementById("ev-form").requestSubmit()); await pg.waitForTimeout(400);
+  const lq = await pg.evaluate(`${S}.ev.find(e=>e.title==="Lernen")`);
+  check("Schnelleingabe Zeitraum + Uhrzeit: jeden Tag 8–17", lq && !lq.allDay && lq.date === "2026-10-12" && lq.start === "08:00" && lq.end === "17:00" && lq.rep && lq.rep.f === "d" && lq.rep.until === "2026-10-16" && !lq.edate, JSON.stringify(lq));
+  await pg.click("#fab"); await pg.waitForTimeout(300);
+  await pg.type("#ev-title", "Ferien 19.10.-23.10.");
+  await pg.evaluate(() => document.getElementById("ev-form").requestSubmit()); await pg.waitForTimeout(400);
+  const fq = await pg.evaluate(`${S}.ev.find(e=>e.title==="Ferien")`);
+  check("Schnelleingabe Zeitraum ohne Uhrzeit: Balken oben", fq && fq.allDay && fq.edate === "2026-10-23" && !fq.rep, JSON.stringify(fq));
+  await pg.click("#fab"); await pg.waitForTimeout(300);
+  await pg.fill("#ev-title", "Kurs");
+  await pg.click("#ev-mdbtn");
+  await pg.evaluate(() => { const d = document.getElementById("ev-edate"); d.value = "2026-10-13"; d.dispatchEvent(new Event("change")); });
+  const mdv = await pg.evaluate(() => [document.getElementById("ev-span").hidden, document.getElementById("ev-times").hidden, document.getElementById("ev-mdhint").hidden]);
+  await pg.evaluate(() => document.getElementById("ev-form").requestSubmit()); await pg.waitForTimeout(400);
+  const kq = await pg.evaluate(`${S}.ev.find(e=>e.title==="Kurs")`);
+  check("Knopf «Mehrere Tage»: Bis-Datum und Uhrzeit sichtbar, jeden Tag ein Block", mdv.join() === "false,false,false" && kq && !kq.allDay && kq.rep && kq.rep.f === "d" && kq.rep.until === "2026-10-13", JSON.stringify([mdv, kq]));
+  await pg.evaluate(() => { const k = window._K; k.S.ev = k.S.ev.filter(e => !["Lernen", "Ferien", "Kurs"].includes(e.title)); k.save(); k.render(); });
+
   // Zeitwahl: Dauer bleibt, Weiterschreiben setzt nichts zurück
   await pg.click("#fab"); await pg.waitForTimeout(300);
   { await pg.click("#ev-tbtn");

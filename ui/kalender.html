@@ -627,6 +627,7 @@ html.solid .month .ev,.month .ev.hl{background:var(--c);color:var(--ci)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ev-warn{color:#f5b041}}
 .ev-span{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--muted)}
 .ev-span[hidden]{display:none}
+.ev-mdhint{font-size:.86em;color:var(--muted);margin:-2px 0 4px}.ev-mdhint[hidden]{display:none}
 .ev-span input{border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:8px 10px;font-weight:600;color:var(--fg)}
 .adchip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 11px;font-weight:600;font-size:.86em;color:var(--fg)}
 .adchip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
@@ -1004,7 +1005,7 @@ html.strong .col.tcol{background-color:color-mix(in srgb,#5fd3b0 12%,var(--surfa
       <div class="ev-trow"><input id="ev-title" class="ev-title" enterkeyhint="done" placeholder="Was? z. B. Zahnarzt" aria-label="Titel oder Schnelleingabe" required autocomplete="off"><button type="button" class="ev-mic" id="ev-mic" data-s="idle" aria-label="Termin sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="mic-ring" aria-hidden="true"></span></button></div>
       <div class="ev-quick" id="ev-quick" role="group" aria-label="Häufige Termine" hidden></div>
       <div class="ev-hint" id="ev-hint" hidden></div>
-      <div class="ev-span" id="ev-span" hidden>Bis <input type="date" id="ev-edate" aria-label="Letzter Tag"><span id="ev-days" class="num"></span></div>
+      <div class="ev-span" id="ev-span" hidden>Bis <input type="date" id="ev-edate" aria-label="Letzter Tag"><span id="ev-days" class="num"></span></div><div class="ev-mdhint" id="ev-mdhint" hidden></div>
       <div class="ev-when" id="ev-times">
         <div class="tsum"><label class="tbtn" id="ev-tbtn" aria-expanded="false"><span class="tl">Beginn</span><input type="text" id="ev-tstart" class="tin num" inputmode="decimal" enterkeyhint="next" autocomplete="off" maxlength="5" aria-label="Beginn eintippen" value="09:00"></label><label class="tbtn tbtn-end" id="ev-tbtn2" aria-expanded="false"><span class="tl">Ende</span><input type="text" id="ev-tend" class="tin num" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="5" aria-label="Ende eintippen" value="10:00"><small id="ev-tplus" class="tplus" hidden>+1 Tag</small></label><button type="button" class="tgridbtn" id="ev-tgrid" aria-pressed="false" aria-label="Stunden und Minuten zum Antippen zeigen" title="Stunden und Minuten zeigen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="5" rx="1.2"/><rect x="10" y="4" width="5" height="5" rx="1.2"/><rect x="17" y="4" width="4" height="5" rx="1.2"/><rect x="3" y="12" width="5" height="5" rx="1.2"/><rect x="10" y="12" width="5" height="5" rx="1.2"/><rect x="17" y="12" width="4" height="5" rx="1.2"/></svg></button></div>
         <div class="tp-err" id="ev-terr" hidden>Bitte so eingeben: 9, 930, 9:30 oder 13.15</div>
@@ -1013,7 +1014,7 @@ html.strong .col.tcol{background-color:color-mix(in srgb,#5fd3b0 12%,var(--surfa
         <input type="time" id="ev-start" aria-label="Beginn" hidden><input type="time" id="ev-end" aria-label="Ende" hidden>
       </div>
       <div class="ev-warn" id="ev-warn" hidden></div>
-      <div class="ev-rep"><button type="button" class="adchip" id="ev-adbtn" aria-pressed="false">Ganztägig</button><label for="ev-rep">↻</label><select id="ev-rep" aria-label="Wiederholen"><option value="">Einmalig</option><option value="d">Täglich</option><option value="wd">Jeden Werktag (Mo–Fr)</option><option value="w">Jede Woche</option><option value="w2">Alle 2 Wochen</option><option value="m">Jeden Monat</option><option value="y">Jedes Jahr</option></select>
+      <div class="ev-rep"><button type="button" class="adchip" id="ev-adbtn" aria-pressed="false">Ganztägig</button><button type="button" class="adchip" id="ev-mdbtn" aria-pressed="false">Mehrere Tage</button><label for="ev-rep">↻</label><select id="ev-rep" aria-label="Wiederholen"><option value="">Einmalig</option><option value="d">Täglich</option><option value="wd">Jeden Werktag (Mo–Fr)</option><option value="w">Jede Woche</option><option value="w2">Alle 2 Wochen</option><option value="m">Jeden Monat</option><option value="y">Jedes Jahr</option></select>
         <span id="ev-untilw" hidden>bis <input type="date" id="ev-until" aria-label="Wiederholen bis"></span></div>
       <div class="ev-calrow"><div class="ev-cals" id="ev-cals" role="group" aria-label="Kalender"></div><button type="button" class="colbtn" id="ev-colbtn" aria-expanded="false" aria-controls="ev-colpop" aria-label="Farbe dieses Termins wählen" title="Farbe wählen"><i></i></button></div>
       <div class="colpop" id="ev-colpop" hidden></div>
@@ -1707,7 +1708,7 @@ function openEditor(e,ds){
   $("ev-title").value=e?e.title:"";
   $("ev-cal").value=e?e.cal:(S.cals.some(c=>c.id==="privat")&&!RO("privat")?"privat":firstRW());
   $("ev-date").value=e?e.date:(ds||ymd(cursor));
-  $("ev-allday").checked=e?e.allDay:false;
+  $("ev-allday").checked=e?e.allDay:false;mdOn=false;
   $("ev-start").value=e&&!e.allDay?e.start:"09:00";
   $("ev-end").value=e&&!e.allDay?e.end:"10:00";
   $("ev-loc").value=e?e.loc:"";
@@ -1786,8 +1787,8 @@ function parseQuick(raw){
   const mkD=(d,m,y)=>{let x=new Date(yr(y),m-1,d);if(!y&&x<today)x=new Date(today.getFullYear()+1,m-1,d);return x};
   const hm=(h,m)=>{h=+h;m=m?+m:0;return h<=24&&m<60?Math.min(h*60+m,24*60-1):null};
   // Datumsbereich: 5.10.-9.10. / 5.-9.10.
-  cut(/\s(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?\s*[-–]\s*(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?(?=\s)/,m=>{r.date=mkD(m[1],m[2],m[3]);r.edate=mkD(m[4],m[5],m[6]||m[3]);r.allDay=true;r.found.push("range")})||
-  cut(/\s(\d{1,2})\.\s*[-–]\s*(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?(?=\s)/,m=>{r.date=mkD(m[1],m[3],m[4]);r.edate=mkD(m[2],m[3],m[4]);r.allDay=true;r.found.push("range")});
+  cut(/\s(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?\s*[-–]\s*(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?(?=\s)/,m=>{r.date=mkD(m[1],m[2],m[3]);r.edate=mkD(m[4],m[5],m[6]||m[3]);r.range=true;r.found.push("range")})||
+  cut(/\s(\d{1,2})\.\s*[-–]\s*(\d{1,2})\.(\d{1,2})\.?(\d{2,4})?(?=\s)/,m=>{r.date=mkD(m[1],m[3],m[4]);r.edate=mkD(m[2],m[3],m[4]);r.range=true;r.found.push("range")});
   // Wiederholung
   const reps=[[/\s(jeden tag|täglich)(?=\s)/i,"d"],[/\s(werktags|jeden werktag)(?=\s)/i,"wd"],[/\s(alle 2 wochen|alle zwei wochen)(?=\s)/i,"w2"],[/\s(jede woche|wöchentlich)(?=\s)/i,"w"],[/\s(jeden monat|monatlich)(?=\s)/i,"m"],[/\s(jedes jahr|jährlich)(?=\s)/i,"y"]];
   for(const [re,f] of reps)if(cut(re,()=>{r.rep=f;r.found.push("rep")}))break;
@@ -1805,7 +1806,7 @@ function parseQuick(raw){
   if(cut(/\s(ganztägig|ganztags|den ganzen tag)(?=\s)/i,()=>{r.allDay=true;r.found.push("ad")})){}
   // Zeit
   if(!r.allDay){
-    cut(/\s(?:von\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(?:uhr)?\s*(?:[-–]|bis)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(?:uhr)?(?=\s)/i,m=>{const a=hm(m[1],m[2]),b=hm(m[3],m[4]);if(a==null||b==null||b===a)return false;r.start=a;r.end=b;r.found.push("t")})||
+    cut(/\s(?:von\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(?:uhr)?\s*(?:[-–]|bis)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(?:uhr)?(?=\s)/i,m=>{const a=hm(m[1],m[2]);let b=hm(m[3],m[4]);if(a==null||b==null||b===a)return false;if(b<a&&b<12*60&&b+720>a)b+=720; /* «8 bis 5» = 8–17 Uhr */r.start=a;r.end=b;r.found.push("t")})||
     cut(/\s(?:um\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*uhr(?=\s)/i,m=>{const a=hm(m[1],m[2]);if(a==null)return false;r.start=a;r.found.push("t")})||
     cut(/\s(?:um\s+)?(\d{1,2})[:.](\d{2})(?=\s)/,m=>{if(+m[1]>23)return false;const a=hm(m[1],m[2]);if(a==null)return false;r.start=a;r.found.push("t")})||
     cut(/\s(?:um\s+)?(1\d|2[0-3])h(?=\s)/i,m=>{r.start=hm(m[1]);r.found.push("t")})||
@@ -1813,6 +1814,7 @@ function parseQuick(raw){
     cut(/\s(\d+(?:[.,]\d+)?)\s*(h|std\.?|stunden?)(?=\s)/i,m=>{r.dur=Math.round(parseFloat(m[1].replace(",","."))*60);r.found.push("dur")})||
     cut(/\s(\d+)\s*(min\.?|minuten)(?=\s)/i,m=>{r.dur=+m[1];r.found.push("dur")});
     if(r.start!=null&&r.end==null)r.end=(r.start+(r.dur||60))%1440;
+    if(r.range&&r.start==null)r.allDay=true; // Zeitraum ohne Uhrzeit: Balken oben
     if(r.wdToday){const n=new Date();if(r.start!=null&&r.start<n.getHours()*60+n.getMinutes())r.date=addDays(r.date,7)}
   }
   // Ort und Kalender
@@ -1830,26 +1832,31 @@ function applyQuick(){
   const p=parseQuick($("ev-title").value);
   $("ev-date").value=p.date?ymd(p.date):qDef.date;if(qMan){qDef.start=$("ev-start").value;qDef.end=$("ev-end").value}
   else{$("ev-start").value=p.start!=null?toMin(p.start):qDef.start;$("ev-end").value=p.end!=null?toMin(p.end):p.dur?toMin((mins(qDef.start)+p.dur)%1440):qDef.end}
-  $("ev-allday").checked=p.allDay!=null?p.allDay:qDef.ad;$("ev-edate").value=p.edate?ymd(p.edate):(p.date?ymd(p.date):qDef.ed);
+  $("ev-allday").checked=p.allDay!=null?p.allDay:qDef.ad;mdOn=!!(p.range&&!p.allDay);$("ev-edate").value=p.edate?ymd(p.edate):(p.date?ymd(p.date):qDef.ed);
   $("ev-rep").value=p.rep||qDef.rep;$("ev-untilw").hidden=!$("ev-rep").value;
   const cal=p.cal||qDef.cal;$("ev-cal").value=cal;$("ev-cals").querySelectorAll("[data-pickcal]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.pickcal===cal));
   $("ev-loc").value=p.loc||qDef.loc;
   syncAllday();
   if(!p.found.length){$("ev-hint").hidden=true;return}
   const d=parse($("ev-date").value),bits=[`<b>${esc(p.title||"…")}</b>`,`${WDS[(d.getDay()+6)%7]}, ${d.getDate()}. ${MON[d.getMonth()].slice(0,3)}.`+(p.edate?` – ${p.edate.getDate()}. ${MON[p.edate.getMonth()].slice(0,3)}.`:"")];
-  if(!$("ev-allday").checked)bits.push(`${$("ev-start").value}–${$("ev-end").value}`);else bits.push("ganztägig");
+  if(!$("ev-allday").checked)bits.push((mdOn?"jeden Tag ":"")+`${$("ev-start").value}–${$("ev-end").value}`);else bits.push("ganztägig");
   if(p.rep)bits.push("↻ "+REP[p.rep]);if(p.cal)bits.push(calOf(p.cal).name);if(p.loc)bits.push("📍 "+esc(p.loc));
   $("ev-hint").innerHTML="✨ Erkannt: "+bits.join(" · ");$("ev-hint").hidden=false;
 }
 $("ev-title").addEventListener("input",applyQuick);
 
 /* Ganztägig / mehrtägig */
-function syncAllday(){const ad=$("ev-allday").checked;$("ev-times").hidden=ad;$("ev-span").hidden=!ad;$("ev-adbtn").setAttribute("aria-pressed",ad);
-  if(ad&&(!$("ev-edate").value||$("ev-edate").value<$("ev-date").value))$("ev-edate").value=$("ev-date").value;
-  const n=ad?Math.round((parse($("ev-edate").value)-parse($("ev-date").value))/864e5)+1:1;$("ev-days").textContent=ad&&n>1?` · ${n} Tage`:"";checkWarn()}
+/* «Mehrere Tage» mit Uhrzeit: jeden Tag ein eigener Block (tägliche Wiederholung bis zum letzten Tag) */
+let mdOn=false;
+function syncAllday(){const ad=$("ev-allday").checked,sp=ad||mdOn;$("ev-times").hidden=ad;$("ev-span").hidden=!sp;$("ev-adbtn").setAttribute("aria-pressed",ad);$("ev-mdbtn").setAttribute("aria-pressed",mdOn);
+  if(sp&&(!$("ev-edate").value||$("ev-edate").value<$("ev-date").value))$("ev-edate").value=$("ev-date").value;
+  const n=sp?Math.round((parse($("ev-edate").value)-parse($("ev-date").value))/864e5)+1:1;$("ev-days").textContent=sp&&n>1?` · ${n} Tage`:"";
+  $("ev-mdhint").hidden=!(mdOn&&!ad);$("ev-mdhint").textContent=n>1?`Jeden Tag ein eigener Block mit dieser Uhrzeit. Für einen Balken oben: «Ganztägig».`:"Wähle den letzten Tag.";checkWarn()}
 $("ev-adbtn").addEventListener("click",()=>{$("ev-allday").checked=!$("ev-allday").checked;syncAllday()});
+$("ev-mdbtn").addEventListener("click",()=>{mdOn=!mdOn;if(mdOn){$("ev-allday").checked=false;$("ev-rep").value="";$("ev-untilw").hidden=true;
+  if(!$("ev-edate").value||$("ev-edate").value<=$("ev-date").value)$("ev-edate").value=ymd(addDays(parse($("ev-date").value),4))}syncAllday()});
 $("ev-allday").addEventListener("change",syncAllday);
-["ev-date","ev-edate","ev-start","ev-end"].forEach(id=>$(id).addEventListener("change",()=>{if(id==="ev-date"&&$("ev-allday").checked&&$("ev-edate").value<$("ev-date").value)$("ev-edate").value=$("ev-date").value;syncAllday()}));
+["ev-date","ev-edate","ev-start","ev-end"].forEach(id=>$(id).addEventListener("change",()=>{if(id==="ev-date"&&($("ev-allday").checked||mdOn)&&$("ev-edate").value<$("ev-date").value)$("ev-edate").value=$("ev-date").value;syncAllday()}));
 /* ---------- Einfache Zeitwahl ---------- */
 {
   const DUR=[[15,"15 Min."],[30,"30 Min."],[45,"45 Min."],[60,"1 Std."],[90,"1½ Std."],[120,"2 Std."],[180,"3 Std."],[240,"4 Std."]];
@@ -1962,7 +1969,8 @@ $("ev-form").addEventListener("submit",ev=>{
   const qp=qActive?parseQuick($("ev-title").value):null;
   const ed=allDay?($("ev-edate").value>$("ev-date").value?$("ev-edate").value:null):(mins(e)<mins(s)?ymd(addDays(parse($("ev-date").value),1)):null);
   const data={edate:ed,title:(qp&&qp.found.length?qp.title:$("ev-title").value.trim())||"Ohne Titel",cal:$("ev-cal").value,date:$("ev-date").value,allDay,start:allDay?"":s,end:allDay?"":e,loc:$("ev-loc").value.trim(),notes:$("ev-notes").value.trim(),remind:+$("ev-remind").value,remind2:+$("ev-remind2").value>=0?+$("ev-remind2").value:undefined};
-  const rf=$("ev-rep").value,until=$("ev-until").value||null;
+  let rf=$("ev-rep").value,until=$("ev-until").value||null;
+  if(!allDay&&mdOn&&$("ev-edate").value>$("ev-date").value){rf="d";until=$("ev-edate").value}
   if(editing){const o=findEv(editing);if(ROe(o))data.remindLocal=true;
     if((o.sid||o.pof)&&scope==="all"){const m=S.ev.find(x=>x.id===(o.sid||o.pof)),od=o.pof?o.rdate:o.date,oldF=m.rep&&m.rep.f;const shift=Math.round((parse(data.date)-parse(od))/864e5);
       Object.assign(m,{...data,date:ymd(addDays(parse(m.date),shift)),edate:data.edate?ymd(addDays(parse(data.edate),Math.round((parse(m.date)-parse(od))/864e5))):null});m.rep={...m.rep,f:rf||m.rep.f,until};if(rf&&rf!==oldF){delete m.rep.rr;delete m.rep.cnt;delete m.rep.cntU}if(!rf){delete m.rep}}
