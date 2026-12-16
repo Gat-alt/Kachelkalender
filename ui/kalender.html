@@ -640,7 +640,7 @@ html.solid .month .ev,.month .ev.hl{background:var(--c);color:var(--ci)}
 .ev-warn{font-size:.85em;font-weight:600;color:#b45309;background:rgba(217,119,6,.12);border-radius:10px;padding:7px 10px}
 :root[data-theme="dark"] .ev-warn,:root[data-theme="dim"] .ev-warn{color:#f5b041}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .ev-warn{color:#f5b041}}
-.ev-span{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--muted)}
+.ev-span{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--muted);margin:8px 0 4px}
 .ev-span[hidden]{display:none}
 .ev-mdhint{font-size:.86em;color:var(--muted);margin:-2px 0 4px}.ev-mdhint[hidden]{display:none}
 .ev-span input{border:1px solid var(--line);background:var(--surface-2);border-radius:10px;padding:8px 10px;font-weight:600;color:var(--fg)}
@@ -1020,7 +1020,6 @@ html.strong .col.tcol{background-color:color-mix(in srgb,#5fd3b0 12%,var(--surfa
       <div class="ev-trow"><input id="ev-title" class="ev-title" enterkeyhint="done" placeholder="Was? z. B. Zahnarzt" aria-label="Titel oder Schnelleingabe" required autocomplete="off"><button type="button" class="ev-mic" id="ev-mic" data-s="idle" aria-label="Termin sprechen"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="mic-ring" aria-hidden="true"></span></button></div>
       <div class="ev-quick" id="ev-quick" role="group" aria-label="Häufige Termine" hidden></div>
       <div class="ev-hint" id="ev-hint" hidden></div>
-      <div class="ev-span" id="ev-span" hidden>Bis <button type="button" class="ev-dbtn" id="ev-edbtn" aria-label="Letzten Tag wählen"></button><input type="date" id="ev-edate" hidden aria-label="Letzter Tag"><span id="ev-days" class="num"></span></div><div class="ev-mdhint" id="ev-mdhint" hidden></div>
       <div class="ev-when" id="ev-times">
         <div class="tsum"><label class="tbtn" id="ev-tbtn" aria-expanded="false"><span class="tl">Beginn</span><input type="text" id="ev-tstart" class="tin num" inputmode="decimal" enterkeyhint="next" autocomplete="off" maxlength="5" aria-label="Beginn eintippen" value="09:00"></label><label class="tbtn tbtn-end" id="ev-tbtn2" aria-expanded="false"><span class="tl">Ende</span><input type="text" id="ev-tend" class="tin num" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="5" aria-label="Ende eintippen" value="10:00"><small id="ev-tplus" class="tplus" hidden>+1 Tag</small></label><button type="button" class="tgridbtn" id="ev-tgrid" aria-pressed="false" aria-label="Stunden und Minuten zum Antippen zeigen" title="Stunden und Minuten zeigen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="5" height="5" rx="1.2"/><rect x="10" y="4" width="5" height="5" rx="1.2"/><rect x="17" y="4" width="4" height="5" rx="1.2"/><rect x="3" y="12" width="5" height="5" rx="1.2"/><rect x="10" y="12" width="5" height="5" rx="1.2"/><rect x="17" y="12" width="4" height="5" rx="1.2"/></svg></button></div>
         <div class="tp-err" id="ev-terr" hidden>Bitte so eingeben: 9, 930, 9:30 oder 13.15</div>
@@ -1031,6 +1030,7 @@ html.strong .col.tcol{background-color:color-mix(in srgb,#5fd3b0 12%,var(--surfa
       <div class="ev-warn" id="ev-warn" hidden></div>
       <div class="ev-rep"><button type="button" class="adchip" id="ev-adbtn" aria-pressed="false">Ganztägig</button><button type="button" class="adchip" id="ev-mdbtn" aria-pressed="false">Mehrere Tage</button><label for="ev-rep">↻</label><select id="ev-rep" aria-label="Wiederholen"><option value="">Einmalig</option><option value="d">Täglich</option><option value="wd">Jeden Werktag (Mo–Fr)</option><option value="w">Jede Woche</option><option value="w2">Alle 2 Wochen</option><option value="m">Jeden Monat</option><option value="y">Jedes Jahr</option></select>
         <span id="ev-untilw" hidden>bis <input type="date" id="ev-until" aria-label="Wiederholen bis"></span></div>
+      <div class="ev-span" id="ev-span" hidden>Bis <button type="button" class="ev-dbtn" id="ev-edbtn" aria-label="Letzten Tag wählen"></button><input type="date" id="ev-edate" hidden aria-label="Letzter Tag"><span id="ev-days" class="num"></span></div><div class="ev-mdhint" id="ev-mdhint" hidden></div>
       <div class="ev-calrow"><div class="ev-cals" id="ev-cals" role="group" aria-label="Kalender"></div><button type="button" class="colbtn" id="ev-colbtn" aria-expanded="false" aria-controls="ev-colpop" aria-label="Farbe dieses Termins wählen" title="Farbe wählen"><i></i></button></div>
       <div class="colpop" id="ev-colpop" hidden></div>
       <select id="ev-cal" hidden aria-hidden="true"></select>
@@ -1878,7 +1878,8 @@ function syncAllday(){const ad=$("ev-allday").checked,sp=ad||mdOn;$("ev-times").
   dpLabel();$("ev-mdhint").hidden=!(mdOn&&!ad);$("ev-mdhint").textContent=n>1?`Jeden Tag ein eigener Block mit dieser Uhrzeit. Für einen Balken oben: «Ganztägig».`:"Wähle den letzten Tag.";checkWarn()}
 $("ev-adbtn").addEventListener("click",()=>{$("ev-allday").checked=!$("ev-allday").checked;syncAllday()});
 $("ev-mdbtn").addEventListener("click",()=>{mdOn=!mdOn;if(mdOn){$("ev-allday").checked=false;$("ev-rep").value="";$("ev-untilw").hidden=true;
-  if(!$("ev-edate").value||$("ev-edate").value<=$("ev-date").value)$("ev-edate").value=ymd(addDays(parse($("ev-date").value),4))}syncAllday()});
+  if(!$("ev-edate").value||$("ev-edate").value<=$("ev-date").value)$("ev-edate").value=ymd(addDays(parse($("ev-date").value),4))}syncAllday();
+  if(mdOn){$("ev-span").scrollIntoView({block:"center"});$("ev-edbtn").click()}});
 $("ev-allday").addEventListener("change",syncAllday);
 ["ev-date","ev-edate","ev-start","ev-end"].forEach(id=>$(id).addEventListener("change",()=>{if(id==="ev-date"&&($("ev-allday").checked||mdOn)&&$("ev-edate").value<$("ev-date").value)$("ev-edate").value=$("ev-date").value;syncAllday()}));
 /* ---------- Eigenes Datumsfenster: ersten Tag antippen, für mehrere Tage gleich danach den letzten ---------- */
