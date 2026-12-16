@@ -362,7 +362,8 @@ function keepLocal(oldList, fresh) { // Hervorhebungen und zweite Erinnerung ble
   const hl = new Set(oldList.filter(e => e.hl).map(e => e.id)), r2 = new Map(oldList.filter(e => e.remind2 != null).map(e => [e.id, e.remind2]));
   const rl = new Map(oldList.filter(e => e.remindLocal).map(e => [e.id, e.remind])); // selbst gesetzte Erinnerung bei Nur-lesen-Terminen
   const cl = new Map(oldList.filter(e => e.colLocal && e.color).map(e => [e.id, e.color])); // eigene Farbe, die nur auf dem Gerät liegt
-  fresh.forEach(e => { if (cl.has(e.id)) { e.color = cl.get(e.id); e.colLocal = true; } if (hl.has(e.id)) e.hl = true; if (r2.has(e.id)) e.remind2 = r2.get(e.id); if (rl.has(e.id)) { e.remind = rl.get(e.id); e.remindLocal = true; } });
+  const ct = new Map(oldList.filter(e => e.cat).map(e => [e.id, e.cat])); // Kategorie (z. B. Arbeit, CrossFit) liegt nur auf dem Gerät
+  fresh.forEach(e => { if (ct.has(e.id)) e.cat = ct.get(e.id); if (cl.has(e.id)) { e.color = cl.get(e.id); e.colLocal = true; } if (hl.has(e.id)) e.hl = true; if (r2.has(e.id)) e.remind2 = r2.get(e.id); if (rl.has(e.id)) { e.remind = rl.get(e.id); e.remindLocal = true; } });
 }
 async function pullIcs(cal, first) {
   let r;

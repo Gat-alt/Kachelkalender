@@ -590,6 +590,45 @@ for (const v of ["month", "tiles", "grid", "work"]) {
   }
 }
 
+// Kategorien, ganztägig sperren, Verschieben in den Kacheln
+console.log("Kategorien, ganztägige Sperre, Verschieben in Kacheln");
+{
+  const pg = await fresh("tiles");
+  await pg.evaluate(() => { const K = window._K, S = K.S; S.set.tfit = 2; const p = S.cals.find(c => !c.ro && c.id !== "plan").id;
+    S.ev.push({ id: "tCF", cal: p, title: "crossfitt", date: "2026-10-09", start: "10:00", end: "11:00", allDay: false, loc: "", notes: "", remind: 15, color: "#9333ea" });
+    S.ev.push({ id: "tAD", cal: p, title: "Lernblock", date: "2026-10-06", allDay: true, start: "", end: "", loc: "", notes: "", remind: 15 });
+    S.v7 = 0; K.save(); });
+  await pg.reload(); await pg.waitForTimeout(700);
+  const cf = await pg.evaluate(() => { const K = window._K, e = K.S.ev.find(x => x.id === "tCF"); return [e.cat, K.colOf(e)]; });
+  check("ähnlicher Titel bekommt die Kategorie (crossfitt → CrossFit)", cf[0] === "k-crossfit" && cf[1] === "#0e9aa7", JSON.stringify(cf));
+  check("ganztägiger Termin sperrt den Tag in der Kachel", await pg.evaluate(() => !!document.querySelector('[data-drop="2026-10-06"] .evlist .adblk')));
+  // neuer Termin mit einem Tipp auf «Arbeit»
+  await pg.click('[data-new="2026-10-06"]'); await pg.waitForTimeout(400);
+  await pg.click('[data-evcat="k-arbeit"]'); await pg.waitForTimeout(150);
+  const w = await pg.evaluate(() => [document.getElementById("ev-title").value, document.getElementById("ev-warn").textContent]);
+  check("Kategorie füllt den Titel", w[0] === "Arbeit", w[0]);
+  check("Warnung bei ganztägig belegtem Tag", /ganztägig/.test(w[1]), w[1]);
+  await pg.click("#ev-form .btn.primary"); await pg.waitForTimeout(400);
+  const ne = await pg.evaluate(() => { const K = window._K, e = K.S.ev.find(x => x.title === "Arbeit" && x.date === "2026-10-06"); return e && [e.cat, K.colOf(e)]; });
+  check("gespeicherter Termin hat die Kategorie-Farbe", ne && ne[0] === "k-arbeit" && ne[1] === "#12a150", JSON.stringify(ne));
+  // Farbe der Kategorie ändern: alle Termine ändern mit
+  await pg.evaluate(() => { const K = window._K; K.S.cats.find(k => k.id === "k-crossfit").color = "#2b8bd8"; K.render(); });
+  check("Kategorie-Farbe ändert alle Termine", await pg.evaluate(() => window._K.colOf(window._K.S.ev.find(x => x.id === "tCF")) === "#2b8bd8"));
+  // In den Kacheln lange drücken und auf einen anderen Tag ziehen: Tag UND Uhrzeit ändern sich
+  await closeAll(pg); await pg.evaluate(() => window._K.render()); await pg.waitForTimeout(300);
+  const pos = await pg.evaluate(() => { const b = document.querySelector('#view [data-ev="tCF"]'); b.scrollIntoView({ block: "center" }); const r = b.getBoundingClientRect(), t = document.querySelector('#view [data-drop="2026-10-08"] .evlist').getBoundingClientRect();
+    return [r.x + 10, r.y + 5, t.x + t.width / 2, t.y + t.height * 0.75]; });
+  const cdp = await pg.context().newCDPSession(pg); const T = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  await T("touchStart", pos[0], pos[1]); await pg.waitForTimeout(550);
+  for (let i = 1; i <= 10; i++) { await T("touchMove", pos[0] + (pos[2] - pos[0]) * i / 10, pos[1] + (pos[3] - pos[1]) * i / 10); await pg.waitForTimeout(25); }
+  await T("touchEnd"); await pg.waitForTimeout(400);
+  const mv = await pg.evaluate(() => { const e = window._K.S.ev.find(x => x.id === "tCF"); return [e.date, e.start, e.end]; });
+  check("Kacheln: Termin lässt sich auf anderen Tag und andere Zeit ziehen", mv[0] === "2026-10-08" && mv[1] !== "10:00" && window_dur(mv) === 60, JSON.stringify(mv));
+  check("keine JS-Fehler", !pg.errors.length, pg.errors.join(" | "));
+  await pg.context().close();
+}
+function window_dur(m) { const f = x => +x.slice(0, 2) * 60 + +x.slice(3); return f(m[2]) - f(m[1]); }
+
 await browser.close();
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${passed} bestanden, ${failed} fehlgeschlagen`);
