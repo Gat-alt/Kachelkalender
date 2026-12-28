@@ -604,6 +604,11 @@ console.log("Kategorien, ganztägige Sperre, Verschieben in Kacheln");
   check("ganztägiger Termin sperrt den Tag in der Kachel", await pg.evaluate(() => !!document.querySelector('[data-drop="2026-10-06"] .evlist .adblk')));
   // neuer Termin mit einem Tipp auf «Arbeit»
   await pg.click('[data-new="2026-10-06"]'); await pg.waitForTimeout(400);
+  check("keine Zeile mit alten Terminen", await pg.evaluate(() => !document.getElementById("ev-quick")));
+  check("Knopf «Lernen ZHAW» ist ganz sichtbar", await pg.evaluate(() => { const r = document.querySelector('[data-evcat="k-lernen"]').getBoundingClientRect(); return r.width > 0 && r.right <= innerWidth; }));
+  await pg.click('[data-evcat="k-lernen"]'); await pg.waitForTimeout(150);
+  check("«Lernen ZHAW» füllt den Titel", await pg.evaluate(() => document.getElementById("ev-title").value === "Lernen ZHAW"));
+  if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT });
   await pg.click('[data-evcat="k-arbeit"]'); await pg.waitForTimeout(150);
   const w = await pg.evaluate(() => [document.getElementById("ev-title").value, document.getElementById("ev-warn").textContent]);
   check("Kategorie füllt den Titel", w[0] === "Arbeit", w[0]);
@@ -624,6 +629,11 @@ console.log("Kategorien, ganztägige Sperre, Verschieben in Kacheln");
   await T("touchEnd"); await pg.waitForTimeout(400);
   const mv = await pg.evaluate(() => { const e = window._K.S.ev.find(x => x.id === "tCF"); return [e.date, e.start, e.end]; });
   check("Kacheln: Termin lässt sich auf anderen Tag und andere Zeit ziehen", mv[0] === "2026-10-08" && mv[1] !== "10:00" && window_dur(mv) === 60, JSON.stringify(mv));
+  // Update von 0.8.8: Knopf kommt genau einmal dazu, eigene ZHAW-Kategorie bleibt allein, gelöscht bleibt gelöscht
+  const upd = async f => { await pg.evaluate(f); await pg.reload(); await pg.waitForTimeout(500); return pg.evaluate(() => window._K.S.cats.map(k => k.name).join()); };
+  check("Update ergänzt «Lernen ZHAW»", await upd(() => { const K = window._K; K.S.cats = K.S.cats.filter(k => k.id !== "k-lernen"); delete K.S.v8; K.save(); }) === "Arbeit,Privat,CrossFit,Lernen ZHAW");
+  check("gelöschter Knopf kommt nicht zurück", await upd(() => { const K = window._K; K.S.cats = K.S.cats.filter(k => k.id !== "k-lernen"); K.save(); }) === "Arbeit,Privat,CrossFit");
+  check("eigene ZHAW-Kategorie wird nicht verdoppelt", await upd(() => { const K = window._K; K.S.cats.push({ id: "kx", name: "ZHAW lernen", color: "#7b4fd6" }); delete K.S.v8; K.save(); }) === "Arbeit,Privat,CrossFit,ZHAW lernen");
   check("keine JS-Fehler", !pg.errors.length, pg.errors.join(" | "));
   await pg.context().close();
 }
