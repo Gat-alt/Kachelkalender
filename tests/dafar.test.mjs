@@ -94,6 +94,60 @@ t = await dueOf("Zimmer aufräumen in zwei Wochen privat"); check("„in zwei Wo
   check("„und noch“ mitten im Satz trennt nicht", (await last()).text.includes("Milch") && (await all()).length === n0 + 3, (await last()).text);
 }
 
+// Priorität, Uhrzeit, Wiederholung, Selbstkorrektur, Aufteilen (heute = Samstag, 14.11.2026, 10 Uhr)
+{
+  const neu = async x => { const n = (await all()).length; await add(x); return (await all()).slice(n); };
+  const T = async (x, soll) => {
+    const a = await neu(x);
+    const ist = a.map(z => ({ text: z.text, project: z.project, due: z.due || null, time: z.time || null, prio: z.prio || 0, rep: z.repeat ? z.repeat.u + z.repeat.n : "" }));
+    const ok = ist.length === soll.length && soll.every((w, i) => Object.entries(w).every(([k, v]) => ist[i][k] === v));
+    check("„" + x + "“", ok, JSON.stringify(ist));
+  };
+  await T("Dringend Arzt anrufen morgen um 14 Uhr privat", [{ text: "Arzt anrufen", project: "privat", due: "2026-11-15", time: "14:00", prio: 2 }]);
+  await T("Bericht schreiben für die Arbeit, das ist wichtig", [{ text: "Bericht schreiben", project: "arbeit", prio: 1 }]);
+  await T("Wichtigen Brief abschicken privat", [{ text: "Wichtigen Brief abschicken", prio: 0 }]);
+  await T("Keller aufräumen, nicht so dringend, privat", [{ text: "Keller aufräumen", prio: 0 }]);
+  await T("Sitzung vorbereiten Priorität 1 für die Arbeit", [{ text: "Sitzung vorbereiten", prio: 2, project: "arbeit" }]);
+  await T("Zug nehmen um halb drei privat", [{ text: "Zug nehmen", time: "14:30", due: "2026-11-14" }]);
+  await T("Nadia treffen am Montag 8.30 Uhr privat", [{ text: "Nadia treffen", time: "08:30", due: "2026-11-16" }]);
+  await T("Tabletten nehmen um 7 Uhr abends privat", [{ text: "Tabletten nehmen", time: "19:00", due: "2026-11-14" }]);
+  await T("Kurs besuchen am Dienstag von 14 bis 16 Uhr", [{ text: "Kurs besuchen", time: "14:00", due: "2026-11-17" }]);
+  await T("Um den Garten kümmern privat", [{ time: null, due: null }]);
+  await T("Pflanzen giessen jeden Montag privat", [{ text: "Pflanzen giessen", due: "2026-11-16", rep: "w1" }]);
+  await T("Altpapier rausstellen alle zwei Wochen privat", [{ text: "Altpapier rausstellen", due: "2026-11-14", rep: "w2" }]);
+  await T("Miete bezahlen am 1. jeden Monat privat", [{ text: "Miete bezahlen", due: "2026-12-01", rep: "m1" }]);
+  await T("Sitzung vorbereiten am Mittwoch, nein ich meine Donnerstag, für die Arbeit", [{ text: "Sitzung vorbereiten", due: "2026-11-19", project: "arbeit" }]);
+  await T("Zahnarzt anrufen um 14 Uhr, äh nein, lieber um 15 Uhr privat", [{ text: "Zahnarzt anrufen", project: "privat", time: "15:00" }]);
+  await T("Peter anrufen, ich meine Paul anrufen", [{ text: "Paul anrufen" }]);
+  await T("Milch kaufen, Chef anrufen und Auto waschen", [{ text: "Milch kaufen" }, { text: "Chef anrufen" }, { text: "Auto waschen" }]);
+  await T("Milch und Brot kaufen", [{ text: "Milch und Brot kaufen" }]);
+  await T("Paul anrufen, Milch und Brot kaufen", [{ text: "Paul anrufen" }, { text: "Milch und Brot kaufen" }]);
+  await T("Peter und Paul anrufen und Milch kaufen", [{ text: "Peter und Paul anrufen" }, { text: "Milch kaufen" }]);
+  await T("Bericht schreiben für die Arbeit bis Freitag. Milch kaufen morgen privat.", [{ text: "Bericht schreiben", project: "arbeit", due: "2026-11-20" }, { text: "Milch kaufen", project: "privat", due: "2026-11-15" }]);
+  await T("Anna anrufen, um den Termin zu verschieben", [{ text: "Anna anrufen" }]);
+  await T("Milch kaufen und morgen um 14 Uhr Chef anrufen, dringend", [{ text: "Milch kaufen", due: null, prio: 0 }, { text: "Chef anrufen", due: "2026-11-15", time: "14:00", prio: 2 }]);
+
+  await T("Ich muss noch den Vermieter anrufen wegen der Heizung und dann am Freitag um neun Uhr die Unterlagen für die ZHAW abgeben", [{ text: "Vermieter anrufen wegen der Heizung", due: null }, { project: "schule", due: "2026-11-20", time: "09:00" }]);
+  await T("Offerte anfragen für die Arbeit heute um 9 Uhr", [{ text: "Offerte anfragen", project: "arbeit", due: "2026-11-14", time: "09:00" }]);
+  // Wiederkehrend abhaken: bleibt offen, springt weiter, Rückgängig stellt zurück
+  if (await pg.locator("#back").isVisible()) await pg.click("#back");
+  await pg.click('.tile2[data-view=alle]');
+  const giess = async () => (await all()).find(x => x.text === "Pflanzen giessen");
+  await pg.locator(".task", { hasText: "Pflanzen giessen" }).locator("[data-check]").click(); await pg.waitForTimeout(50);
+  check("Wiederkehrend: nächster Termin nach dem Abhaken", (await giess()).due === "2026-11-23" && !(await giess()).done, JSON.stringify(await giess()));
+  await pg.click("#undo"); await pg.waitForTimeout(50);
+  check("Wiederkehrend: Rückgängig", (await giess()).due === "2026-11-16");
+  check("31. springt auf das Monatsende", await pg.evaluate(() => nextDue({ due: "2027-01-31", repeat: { u: "m", n: 1, day: 31 } })) === "2027-02-28");
+  check("Dringendes steht oben", (await pg.locator(".block").nth(1).locator(".task .ttext").first().textContent()).startsWith("Arzt anrufen"));
+  await pg.fill("#suche", "pflanzen"); await pg.waitForTimeout(50);
+  check("Suche findet nur Passendes", await pg.locator(".task").count() === 1);
+  await pg.fill("#suche", ""); await pg.waitForTimeout(50);
+  await pg.locator(".task", { hasText: "Pflanzen giessen" }).locator("[data-edit]").click();
+  await pg.click('[data-pr="1"]'); await pg.fill("#etime", "09:15"); await pg.click('[data-er="w2"]'); await pg.click("#esave"); await pg.waitForTimeout(50);
+  const g = await giess(); check("Bearbeiten: Priorität, Uhrzeit, Wiederholung", g.prio === 1 && g.time === "09:15" && g.repeat.n === 2 && g.due === "2026-11-16", JSON.stringify(g));
+  await pg.click("#back");
+}
+
 // Handy: Android-Spracherkennung → Aufgabe wird sofort gespeichert, mit Projekt und Datum
 {
   const p2 = await ctx.newPage(); p2.on("pageerror", e => errs.push(String(e)));
@@ -108,6 +162,9 @@ t = await dueOf("Zimmer aufräumen in zwei Wochen privat"); check("„in zwei Wo
   const v = a2.slice(-1)[0];
   check("Gesprochenes wird sofort gespeichert", a2.length === n0 + 1 && v.project === "arbeit" && v.text === "Steuererklärung ausfüllen" && !!v.due, JSON.stringify(v));
   check("Hinweis bestätigt das Speichern", (await p2.locator("#hint").textContent()).startsWith("Gespeichert in „Arbeit“"));
+  check("Nach dem Sprechen: Übersicht zum Ändern", await p2.locator(".resrow").count() === 1);
+  await p2.click("[data-resdel]"); await p2.waitForTimeout(80);
+  check("✕ löscht die gesprochene Aufgabe wieder", (await p2.evaluate(() => JSON.parse(localStorage.getItem("dafar-tasks")).length)) === n0 && !(await p2.locator("#res").isVisible()));
   await p2.close();
 }
 

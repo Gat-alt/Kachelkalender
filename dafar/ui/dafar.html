@@ -93,7 +93,7 @@
   .sheet .pick{margin:12px 0}
   .enote{margin-top:8px;color:var(--muted);font-size:14px;line-height:1.4;background:var(--card);border-radius:10px;padding:9px 11px}
   .enote b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
-  .sheet .acts{display:flex;gap:10px}
+  .sheet .acts{display:flex;gap:10px;position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));background:#1c1d22;padding:10px 0 calc(18px + env(safe-area-inset-bottom));margin-bottom:calc(-18px - env(safe-area-inset-bottom))}
   .sheet .acts button{flex:1;padding:13px;border-radius:12px;font-weight:700;background:var(--card)}
   .sheet .acts .save{background:#f2f2f4;color:#0d0d10}
   .sheet .acts .del{color:#ff6b6b}
@@ -144,6 +144,26 @@
   .daytitle{font-weight:800;font-size:18px;margin:16px 4px 4px}
   .sheet{max-height:92vh;overflow-y:auto}
 
+  .chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+  .chips .due{margin-top:0}
+  .due.pr2{color:#ffb3a8;background:#4a2724}
+  .due.pr1{color:#f3d9a0;background:#43361f}
+  .task.prio2 .chk{border-color:#e07a6c;background:#e07a6c33}
+  .task.prio1 .chk{border-color:#d9a04e;background:#d9a04e2e}
+  .peek .p2{color:#ff9d8f}.peek .p1{color:#f0c070}
+  .suchbox{padding:8px 12px 0}
+  .suchbox input,.zeit input{width:100%;font:inherit;color:var(--text);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px 12px;outline:none;color-scheme:dark}
+  .zeit{display:flex;gap:8px;margin-bottom:8px}
+  .zeit button{flex:0 0 auto;padding:8px 12px;border-radius:12px;background:var(--card);border:2px solid var(--line);font-size:14px;font-weight:600}
+  .res{max-height:38vh;overflow-y:auto;margin-bottom:10px}
+  .reshead{display:flex;align-items:center;color:var(--muted);font-size:13px;font-weight:600}
+  .reshead button{margin-left:auto;padding:8px 6px;color:var(--text);font-weight:700}
+  .resrow{display:flex;align-items:center;background:var(--card);border-left:5px solid var(--c);border-radius:12px;margin-top:5px}
+  .resrow .rt{flex:1;min-width:0;text-align:left;padding:10px 12px;line-height:1.3;word-break:break-word}
+  .resrow small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+  .resrow .rx{flex:0 0 46px;height:46px;color:var(--muted);font-size:17px}
+  [hidden]{display:none!important}
+
   .toast{position:fixed;left:12px;right:12px;bottom:calc(160px + env(safe-area-inset-bottom));background:#f2f2f4;color:#111;
     border-radius:12px;padding:12px 14px;display:none;align-items:center;gap:10px;z-index:15;font-size:15px}
   .toast.show{display:flex}
@@ -159,11 +179,13 @@
 <div class="note" id="note"></div>
 
 <nav class="tabs" id="tabs"></nav>
+<div class="suchbox" id="suchbox" hidden><input id="suche" type="search" placeholder="Suchen …" autocomplete="off" aria-label="Suchen"></div>
 <main id="main"></main>
 
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="undo">Rückgängig</button></div>
 
 <div class="composer">
+  <div class="res" id="res" hidden></div>
   <div class="pick" id="pick"></div>
   <form class="row" id="form">
     <input id="inp" type="text" placeholder="Neue Aufgabe …" autocomplete="off" enterkeyhint="done">
@@ -175,13 +197,14 @@
     </button>
   </form>
   <div class="hint" id="hint"></div>
-  <button type="button" class="korrlink" id="korrBtn">Falsch verstandene Wörter</button>
+  <button type="button" class="korrlink" id="korrBtn">Spracherkennung und Wörterliste</button>
 </div>
 
 <div class="sheetbg" id="ksheetbg">
   <div class="sheet">
     <div class="ktitle">Falsch verstandene Wörter</div>
     <div class="kinfo">Da far ersetzt diese Wörter beim Sprechen automatisch. Wenn du eine gesprochene Aufgabe korrigierst, merkt sich Da far das Wort von selbst.</div>
+    <div class="kinfo" id="kstatus"></div>
     <div class="klist" id="klist"></div>
     <div class="kadd">
       <input id="kfalsch" placeholder="falsch, z. B. Tockets" autocomplete="off">
@@ -200,9 +223,14 @@
     <textarea id="etext"></textarea>
     <div class="enote" id="enote" hidden></div>
     <div class="pick" id="epick"></div>
+    <div class="lbl">Priorität</div>
+    <div class="quick" id="eprio"></div>
     <div class="lbl">Datum (freiwillig)</div>
     <div class="quick" id="equick"></div>
     <div class="cal" id="ecal"></div>
+    <div class="lbl">Uhrzeit und Wiederholung</div>
+    <div class="zeit"><input id="etime" type="time" aria-label="Uhrzeit"><button type="button" id="etimex">Ohne Uhrzeit</button></div>
+    <div class="quick" id="erep"></div>
     <div style="height:14px"></div>
     <div class="acts">
       <button class="del" id="edel">Löschen</button>
@@ -290,6 +318,143 @@ function findDate(s){
   );
 }
 
+// Priorität: „dringend“ = 2, „wichtig“ = 1. Gibt {prio, rest} zurück.
+function findPrio(s){
+  let prio=0;
+  const cut=(re,p)=>{ s=s.replace(re,(m,...a)=>{ prio=Math.max(prio,typeof p==="function"?p(a[0]):p); return " , "; }); };
+  cut(/[\s,]*(?:mit\s+)?(?:der\s+)?prio(?:rität)?\s*(1|2|3|4|eins|zwei|drei|vier|hoch|mittel|tief|niedrig)(?=[\s,.:;!]|$)[\s,.:;!]*/gi, x=>/^(1|eins|hoch)$/i.test(x)?2:/^(2|zwei|mittel)$/i.test(x)?1:0);
+  cut(/[\s,]*(?:mit\s+)?(?:höchster|hoher|oberster)\s+priorität(?=[\s,.:;!]|$)[\s,.:;!]*/gi, 2);
+  cut(/[\s,.]+nicht\s+(?:so\s+)?(?:dringend|wichtig)(?=[\s,.:;!]|$)[\s,.:;!]*/gi, 0);
+  const VOR="[\\s,.]+(?:(?:und\\s+)?(?:das\\s+|es\\s+)?ist\\s+)?(?:sehr\\s+|ganz\\s+|super\\s+|extrem\\s+)?";
+  cut(new RegExp(VOR+"dringend(?=[\\s,.:;!]|$)[\\s,.:;!]*","gi"), 2);
+  cut(/[\s,.]+(?:(?:und\s+)?(?:das\s+|es\s+)?ist\s+)?(?:sehr|ganz|super|extrem)\s+wichtig(?=[\s,.:;!]|$)[\s,.:;!]*/gi, 2);
+  cut(new RegExp(VOR+"wichtig(?=[\\s,.:;!]|$)[\\s,.:;!]*","gi"), 1);
+  return {prio, rest:s};
+}
+
+// Uhrzeit: „um 14 Uhr“, „14.30 Uhr“, „um halb drei“, „7 Uhr abends“. Gibt {time, match} zurück oder null.
+function findTime(s){
+  const H="(\\d{1,2}|"+["eins","ein","zwei","drei","vier","fünf","sechs","sieben","acht","neun","zehn","elf","zwölf"].join("|")+")";
+  const num=x=>/^\d/.test(x)?Number(x):NUMW[x.toLowerCase()];
+  const TZ="(?:\\s+(?:am\\s+)?(morgens|vormittags?|mittags?|nachmittags?|abends?|nachts|früh))?";
+  const PRE="[\\s,]*(?:(?:von|bis|ab|gegen|spätestens)\\s+)?(?:um\\s+|ab\\s+)?";
+  const END="(?=[\\s,.;:!?]|$)[\\s,.]*";
+  const mk=(h,m,tz,match)=>{
+    if(h==null||h>24||m>59) return null;
+    const abend=/nachmittag|abend/i.test(tz||""), frueh=/morgens|vormittag|nachts|früh/i.test(tz||"");
+    // „um drei“ meint im Alltag 15 Uhr; „um 7“ bleibt am Morgen
+    if(h<12 && (abend || (!frueh && h>=1 && h<=6))) h+=12;
+    return {time:pad(h%24)+":"+pad(m), match};
+  };
+  let m;
+  // „von 14 bis 16 Uhr“: Beginn zählt
+  if(m=s.match(new RegExp("[\\s,]*von\\s+"+H+"(?:[:.](\\d{2}))?(?:\\s+uhr)?\\s+bis\\s+"+H+"(?:[:.]\\d{2})?\\s+uhr"+END,"i"))) return mk(num(m[1]),Number(m[2]||0),"",m[0]);
+  if(m=s.match(new RegExp(PRE+"halb\\s+"+H+"(?:\\s+uhr)?"+TZ+END,"i"))){ const h=num(m[1]); return h>=1&&h<=12 ? mk(h===1?12:h-1,30,m[2],m[0]) : null; }
+  if(m=s.match(new RegExp(PRE+"viertel\\s+(vor|nach|ab)\\s+"+H+TZ+END,"i"))){ const h=num(m[2]), vor=/vor/i.test(m[1]); return mk(vor?(h===1?12:h-1):h,vor?45:15,m[3],m[0]); }
+  // „14 Uhr 30“, „14.30 Uhr“, „um 14 Uhr“
+  if(m=s.match(new RegExp(PRE+H+"(?:[:.](\\d{2}))?\\s*uhr(?:\\s+(\\d{2})(?!\\d))?"+TZ+END,"i"))) return mk(num(m[1]),Number(m[2]||m[3]||0),m[4],m[0]);
+  if(m=s.match(new RegExp(PRE+"(\\d{1,2}):(\\d{2})"+TZ+END,"i"))) return mk(Number(m[1]),Number(m[2]),m[3],m[0]);
+  // „um 14“, „um drei“ nur mit „um“
+  if(m=s.match(new RegExp("[\\s,]+um\\s+"+H+"(?:\\.(\\d{2}))?"+TZ+"(?=\\s*(?:[,.;!?]|$))[\\s,.]*","i"))) return mk(num(m[1]),Number(m[2]||0),m[3],m[0]);
+  return null;
+}
+
+// Wiederholung: „jeden Montag“, „täglich“, „alle zwei Wochen“, „jeden Monat“. Gibt {rep, due, match} zurück oder null.
+// rep = {u:"d|w|m|y", n:Anzahl, day:Tag im Monat (nur bei Monat/Jahr)}
+const WDN=["sonntag","montag","dienstag","mittwoch","donnerstag","freitag","samstag"];
+function findRepeat(s){
+  const E="(?=[\\s,.;:!?]|$)[\\s,.]*", now=new Date();
+  let m;
+  const day=(name)=>addDays(now,(WDN.indexOf(name.toLowerCase())-now.getDay()+7)%7);
+  if(m=s.match(new RegExp("[\\s,]*(?:immer\\s+)?(?:am\\s+)?jeden\\s+(zweiten\\s+)?("+WDN.join("|")+")"+E,"i"))) return {rep:{u:"w",n:m[1]?2:1}, due:iso(day(m[2])), match:m[0]};
+  if(m=s.match(new RegExp("[\\s,]*(?:immer\\s+)?("+WDN.join("|")+")s"+E,"i"))) return {rep:{u:"w",n:1}, due:iso(day(m[1])), match:m[0]};
+  if(m=s.match(new RegExp("[\\s,]*alle\\s+(\\d+|"+Object.keys(NUMW).join("|")+")\\s+(tage|wochen|monate|jahre)"+E,"i"))){
+    const n=/^\d/.test(m[1])?Number(m[1]):NUMW[m[1].toLowerCase()]; if(n) return {rep:{u:{t:"d",w:"w",m:"m",j:"y"}[m[2][0].toLowerCase()],n}, due:null, match:m[0]}; }
+  if(m=s.match(new RegExp("[\\s,]*(?:am\\s+(\\d{1,2})\\.\\s+)?(jeden\\s+tag|täglich|jeden\\s+(?:morgen|abend|mittag|vormittag|nachmittag)|jede\\s+woche|wöchentlich|jeden\\s+monat|monatlich|jedes\\s+jahr|jährlich)"+E,"i"))){
+    const w=m[2].toLowerCase(), u=/monat/.test(w)?"m":/woche|wöch/.test(w)?"w":/jahr|jähr/.test(w)?"y":"d";
+    let due=null;
+    if(m[1] && u==="m"){ const d=Number(m[1]); if(d>=1&&d<=31){ due=monthDay(now.getFullYear(),now.getMonth(),d); if(due<todayIso()) due=monthDay(now.getFullYear(),now.getMonth()+1,d); return {rep:{u,n:1,day:d},due,match:m[0]}; } }
+    return {rep:{u,n:1}, due, match:m[0]};
+  }
+  return null;
+}
+// Tag im Monat, am Monatsende gekürzt (31. → 30. oder 28.)
+function monthDay(y,m,d){ const end=new Date(y,m+1,0,12); return iso(new Date(end.getFullYear(),end.getMonth(),Math.min(d,end.getDate()),12)); }
+// Nächster Termin nach dem Abhaken: immer in der Zukunft
+function nextDue(t){
+  const r=t.repeat, t0=todayIso(), base=new Date((t.due||t0)+"T12:00"), n=Math.max(1,r.n||1);
+  let d=t.due||t0;
+  for(let i=1;i<5000;i++){
+    if(r.u==="d") d=iso(addDays(base,n*i));
+    else if(r.u==="w") d=iso(addDays(base,7*n*i));
+    else d=monthDay(base.getFullYear()+(r.u==="y"?n*i:0), base.getMonth()+(r.u==="m"?n*i:0), r.day||base.getDate());
+    if(d>t0) return d;
+  }
+  return d;
+}
+function repLabel(r){
+  if(!r) return "";
+  const N={d:["täglich","Tage"],w:["wöchentlich","Wochen"],m:["monatlich","Monate"],y:["jährlich","Jahre"]}[r.u];
+  return N ? (r.n>1 ? "alle "+r.n+" "+N[1] : N[0]) : "";
+}
+
+// Beim Sprechen verbessert: „am Mittwoch, nein ich meine Donnerstag“ → Donnerstag
+function selbstKorrektur(text){
+  const re=/[\s,.;]+(?:(?:äh+m?|nein|nee|halt|quatsch|sorry|stopp|moment)[\s,.]+)*(?:(?:nein|nee|quatsch|sorry)[\s,.]+(?:doch|lieber|besser|eigentlich)|ich\s+mein(?:t)?e)[\s,.:]+/i;
+  let s=text;
+  for(let i=0;i<4;i++){
+    const m=s.match(re); if(!m || !m.index) break;
+    const head=s.slice(0,m.index), rest=s.slice(m.index+m[0].length);
+    // Die Verbesserung reicht bis zum nächsten Satzzeichen
+    const cut=rest.match(/^(.*?)([,.;!?]\s.*|)$/s), fix=cut[1].replace(/[.!?,;\s]+$/,""), tail=cut[2].replace(/^[,;]\s*/,", ");
+    if(!fix) break;
+    let neu=null;
+    const ft=findTime(" "+fix+" "), fixD=ft?(" "+fix+" ").replace(ft.match," "):" "+fix+" ", fd=findDate(fixD);
+    const left=(fd?fixD.replace(fd.match," "):fixD).replace(/\b(?:für\s+(?:die\s+)?)?(?:arbeit|privat|schule|zhaw)\b/gi," ").replace(/[\s,.]+/g,"");
+    if((ft||fd) && !left){
+      let h=" "+head+" ";
+      if(ft){ const o=findTime(h); if(o) h=h.replace(o.match," "); }
+      if(fd){ const o=findDate(h); if(o) h=h.replace(o.match," "); }
+      neu=h.trim()+" "+fix;
+    } else {
+      // „Peter anrufen, ich meine Paul anrufen“: gleiches letztes Wort → der Satzteil davor wird ersetzt
+      const lw=x=>x.trim().split(/\s+/).pop().toLowerCase(), seg=head.search(/[^,.;]*$/), alt=head.slice(seg);
+      if(fix.split(/\s+/).length>=2 && lw(alt)===lw(fix)) neu=(head.slice(0,seg)+" "+fix).trim();
+    }
+    if(neu==null) break;
+    s=neu+tail;
+  }
+  return s;
+}
+
+// Mehrere Aufträge ohne „und dann“: „Milch kaufen, Chef anrufen und Auto waschen“
+// Getrennt wird nur, wenn mehrere Teile für sich ein Auftrag sind (mindestens zwei Wörter, Tätigkeit am Ende).
+function splitTasks(text){
+  const KEIN=/^(morgen|übermorgen|gestern|einen|meinen|deinen|seinen|ihren|unseren|keinen|diesen|jeden|allen|vielen|oben|unten|neben|wegen|zwischen|zusammen|sieben|gegen|den|denen|draussen|drinnen|aussen|innen|gern|sondern|abends|modern|extern|intern)$/;
+  const NEBEN=/^(um|damit|weil|dass|wenn|ob|wer|wie|was|wo|wann|warum|ohne|statt|bevor|nachdem|falls|sonst|die|der|das)\s/i;
+  const auftrag=x=>{
+    let y=" "+x+" ";
+    y=findPrio(y).rest; const w=findRepeat(y); if(w) y=y.replace(w.match," , ");
+    const t=findTime(y); if(t) y=y.replace(t.match," , "); const d=findDate(y); if(d) y=y.replace(d.match," , ");
+    y=y.replace(/[\s,.:;!-]*(?:(?:für|bei|zu[rm]?|in)\s+(?:die\s+|der\s+|das\s+)?)?(?:arbeit|büro|geschäft|privat|persönlich|schule|zhaw|uni|studium)[\s,.:;!-]*$/i," ").replace(/[\s,.:;!-]+$/,"").replace(/^[\s,.:;!-]+/,"");
+    if(!y) return "meta";
+    if(/\?\s*$/.test(x) || NEBEN.test(y)) return "zusatz";
+    const wo=y.split(/\s+/), l=wo[wo.length-1];
+    return wo.length>=2 && /^[a-zäöü]{3,}$/.test(l) && /(en|eln|ern|tun)$/.test(l) && !KEIN.test(l) && !(wo[wo.length-2]==="zu") ? "auftrag" : "teil";
+  };
+  const roh=text.split(/((?:\s*[,;]\s+|(?<=[^\d][.!?])\s+)(?:und\s+)?|\s+und\s+)/i);
+  const teile=[]; for(let i=0;i<roh.length;i+=2) if(roh[i].trim()) teile.push({t:roh[i], sep:i?roh[i-1]:"", a:auftrag(roh[i])});
+  if(teile.filter(x=>x.a==="auftrag").length<2) return [text];
+  const out=[]; let vor="", vorSep=false;
+  for(const x of teile){
+    if(x.a==="auftrag"){ out.push(vor+(vorSep?x.sep:"")+x.t); vor=""; vorSep=false; }
+    else if(x.a==="teil" || !out.length){ vor+=(vorSep?x.sep:"")+x.t; vorSep=true; }
+    else out[out.length-1]+=(x.a==="meta"?", ":x.sep)+x.t;
+  }
+  if(vor) out[out.length-1]+=", "+vor;
+  return out.map(x=>x.trim()).filter(Boolean);
+}
+
 // Mehrere Aufgaben in einem Atemzug: „Milch kaufen und dann noch Chef anrufen, ausserdem …“
 function splitVoice(text){
   const MARK=/\s*[,.;]?\s*\b(?:und\s+dann\s+noch|und\s+dann|dann\s+noch|und\s+ausserdem|und\s+außerdem|ausserdem|außerdem|zweitens|drittens|viertens|fünftens|als\s+nächstes|noch\s+eine\s+(?:weitere\s+)?aufgabe|eine\s+weitere\s+aufgabe|weitere\s+aufgabe|nächste\s+aufgabe|und\s+auch\s+noch)\b[\s,:]*/i;
@@ -299,7 +464,7 @@ function splitVoice(text){
     const w=p.replace(/^(erstens|zuerst|als\s+erstes)\s+/i,"").split(/\s+/).filter(Boolean).length;
     if(out.length && w<2) out[out.length-1]+=" "+p; else out.push(p);
   }
-  return out.length?out:[text];
+  return (out.length?out:[text]).flatMap(splitTasks);
 }
 
 // Kachel-Kalender: gibt HTML für einen Monat zurück
@@ -325,16 +490,24 @@ let calSel=todayIso();
 function note(msg){ const n=$("note"); n.textContent=msg||""; n.style.display=msg?"block":"none"; }
 
 /* ---------- Anzeige ---------- */
+const PRIO=["Normal","Wichtig","Dringend"];
+const metaText = t => [t.due?dueLabel(t.due):"", t.time?t.time+" Uhr":"", repLabel(t.repeat)].filter(Boolean).join(" · ");
+// Dringendes zuerst, dann nach Datum und Uhrzeit, Aufgaben ohne Datum am Schluss
+const sortT = (a,b)=>(b.prio||0)-(a.prio||0) || (a.due||"9999").localeCompare(b.due||"9999") || (a.time||"99").localeCompare(b.time||"99") || (a.created||0)-(b.created||0);
+let suche="";
 function render(){
   const open = tasks.filter(t=>!t.done);
   const count = id => open.filter(t=>t.project===id).length;
   $("sub").textContent = open.length===1 ? "1 offene Aufgabe" : open.length+" offene Aufgaben";
   $("back").classList.toggle("show", view!=="kacheln");
+  $("suchbox").hidden = view!=="alle";
+  if(view!=="alle"){ suche=""; $("suche").value=""; }
+  const passt = t => !suche || (t.text+" "+(t.note||"")).toLowerCase().includes(suche);
   $("tabs").style.display = view==="kacheln" ? "none" : "";
 
   if(view==="kacheln"){
-    const peek = id => open.filter(t=>t.project===id).sort((a,b)=>(a.created||0)-(b.created||0))
-      .slice(0,3).map(t=>`<div>• ${esc(t.text)}</div>`).join("");
+    const peek = id => open.filter(t=>t.project===id).sort(sortT)
+      .slice(0,3).map(t=>`<div>${t.prio?`<b class="p${t.prio}">!</b>`:"•"} ${esc(t.text)}</div>`).join("");
     const today = open.filter(t=>t.due && t.due<=todayIso());
     const now = new Date();
     $("main").innerHTML = `<div class="tiles">
@@ -360,8 +533,8 @@ function render(){
     `<button class="tab ${view==="kalender"?"on":""}" data-view="kalender" style="--c:var(--gelb)">📅 Kalender</button>`;
 
   if(view==="kalender"){
-    const day=open.filter(t=>t.due===calSel);
-    const late=open.filter(t=>t.due && t.due<todayIso());
+    const day=open.filter(t=>t.due===calSel).sort(sortT);
+    const late=open.filter(t=>t.due && t.due<todayIso()).sort(sortT);
     $("main").innerHTML =
       `<div class="calview">${calHtml(calMonth, calSel, "v")}</div>
        <div class="daytitle" style="margin-left:16px">${dueLabel(calSel)}</div>
@@ -373,32 +546,40 @@ function render(){
   // Blöcke
   const shown = view==="alle" ? PROJECTS : [P[view]];
   let html = shown.map(p=>{
-    const items = open.filter(t=>t.project===p.id).sort((a,b)=>(a.created||0)-(b.created||0));
-    const isClosed = view==="alle" && closed[p.id];
+    const items = open.filter(t=>t.project===p.id && passt(t)).sort(sortT);
+    const isClosed = view==="alle" && closed[p.id] && !suche;
     return `<section class="block ${isClosed?"closed":""}" style="--c:${p.color}">
       <button class="bhead" data-toggle="${p.id}"><span class="chev">▼</span>${p.name}<span class="cnt">${items.length}</span></button>
-      <div class="list">${items.length ? items.map(taskHtml).join("") : `<div class="empty">Nichts offen 🎉</div>`}</div>
+      <div class="list">${items.length ? items.map(taskHtml).join("") : `<div class="empty">${suche?"Nichts gefunden":"Nichts offen 🎉"}</div>`}</div>
     </section>`;
   }).join("");
 
   // Erledigt
-  const done = tasks.filter(t=>t.done && (view==="alle"||t.project===view))
+  const done = tasks.filter(t=>t.done && passt(t) && (view==="alle"||t.project===view))
                     .sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
   if(done.length){
     html += `<section class="donewrap ${doneOpen?"open":""}">
       <div class="donehead"><button data-doneopen>${doneOpen?"▼":"▶"} Erledigt (${done.length})</button>
-      ${canWrite?`<button class="clear" data-clear>Alle löschen</button>`:""}</div>
+      ${canWrite&&!suche?`<button class="clear" data-clear>Alle löschen</button>`:""}</div>
       <div class="donelist">${done.map(taskHtml).join("")}</div></section>`;
   }
   $("main").innerHTML = html;
   renderPick();
 }
 
+function chips(t){
+  const c=[]; const now=new Date(), jetzt=pad(now.getHours())+":"+pad(now.getMinutes());
+  if(t.prio) c.push(`<span class="due pr${t.prio}">${PRIO[t.prio]}</span>`);
+  if(t.due){ const spaet=t.due<todayIso() || (t.due===todayIso() && t.time && t.time<jetzt);
+    c.push(`<span class="due ${spaet?"late":t.due===todayIso()?"today":""}">📅 ${dueLabel(t.due)}${t.time?", "+t.time:""}</span>`); }
+  if(t.repeat) c.push(`<span class="due">↻ ${repLabel(t.repeat)}</span>`);
+  return c.length?`<span class="chips">${c.join("")}</span>`:"";
+}
 function taskHtml(t){
   const p = P[t.project] || P.privat;
-  return `<div class="task ${t.done?"done":""}" style="--c:${p.color}">
+  return `<div class="task ${t.done?"done":""} ${t.prio?"prio"+t.prio:""}" style="--c:${p.color}">
     <button class="chk" data-check="${t.id}" aria-label="Erledigt"></button>
-    <button class="ttext" data-edit="${t.id}">${esc(t.text)}${t.note?' <span style="opacity:.5">🗒</span>':""}${t.due&&!t.done?`<br><span class="due ${t.due===todayIso()?"today":t.due<todayIso()?"late":""}">📅 ${dueLabel(t.due)}</span>`:""}</button>
+    <button class="ttext" data-edit="${t.id}">${esc(t.text)}${t.note?' <span style="opacity:.5">🗒</span>':""}${t.done?"":chips(t)}</button>
   </div>`;
 }
 
@@ -411,7 +592,9 @@ function renderPick(){
 /* ---------- Klicks ---------- */
 document.addEventListener("click", e=>{
   const b = e.target.closest("button"); if(!b) return;
-  if(b.dataset.view){ view=b.dataset.view; store.set("view",view);
+  if(b.hasAttribute("data-resclose")){ showRes([]); return; }
+  if(b.dataset.resdel){ const id=b.dataset.resdel; write(()=>col.doc(id).delete()).then(()=>showRes(resIds.filter(x=>x!==id))); return; }
+  if(b.dataset.view){ if(b.dataset.view==="kalender" && view!=="kalender"){ calSel=todayIso(); calMonth=new Date(); calMonth.setDate(1); } view=b.dataset.view; store.set("view",view);
     if(P[view]){ addProject=view; store.set("addProject",addProject); } render(); }
   else if(b.dataset.toggle && view==="alle"){ closed[b.dataset.toggle]=!closed[b.dataset.toggle]; store.set("closed",closed); render(); }
   else if(b.dataset.pick && b.closest("#pick")){ addProject=b.dataset.pick; store.set("addProject",addProject); renderPick(); }
@@ -423,6 +606,7 @@ document.addEventListener("click", e=>{
   else if(b.hasAttribute("data-clear")){ clearDone(); }
 });
 
+$("suche").addEventListener("input",()=>{ suche=$("suche").value.trim().toLowerCase(); render(); });
 $("back").onclick = ()=>{ view="kacheln"; render(); window.scrollTo(0,0); };
 
 /* ---------- Speichern ---------- */
@@ -494,10 +678,19 @@ function parseVoice(text){
   for(const re of pats){ const m=s.match(re); if(m){ project=toP(m[1]); s=s.replace(re," , "); found=true; break; } }
   if(!found){ const m=s.match(/\b(zhaw|uni|studium|hochschule|prüfung|büro|daheim|zuhause)\b/i); if(m){ project=toP(m[1].toLowerCase()==="prüfung"?"schule":m[1]); found=true; } }
 
+  // Priorität, Wiederholung und Uhrzeit zuerst, damit sie nicht im Titel oder als Datum landen
+  const fp=findPrio(s); s=fp.rest;
+  const fr=findRepeat(s); if(fr){ s=s.replace(fr.match," , "); due=fr.due; }
+  const ft=findTime(s); if(ft) s=s.replace(ft.match," , ");
+
   // Datum: heute, morgen, Wochentage, „in 3 Tagen“, „Ende Woche“, „am 5. Dezember“, „5.12.“ …
   const fd = findDate(s.replace(/\b(am|jeden|früh\s+am)\s+morgen\b/gi, m=>m.replace(/morgen/i,"Vormittag")));
   if(fd){ due=fd.due; s=s.replace(fd.match," , "); }
+  // „… für die Arbeit bis Freitag“: Das Projekt steht erst am Ende, wenn Datum und Uhrzeit weg sind
+  if(!found) for(const re of pats){ const m=s.replace(/[\s,]+$/," ").match(re); if(m){ project=toP(m[1]); s=s.replace(/[\s,]+$/," ").replace(re," , "); found=true; break; } }
   if(!due && view==="kalender") due=calSel;
+  // Uhrzeit oder Wiederholung ohne Datum: heute, bei vergangener Uhrzeit morgen
+  if(!due && (ft||fr)){ const n=new Date(); due = ft && ft.time<=pad(n.getHours())+":"+pad(n.getMinutes()) ? iso(addDays(n,1)) : todayIso(); }
 
   // Füll- und Ansagewörter am Anfang eines Satzteils (wiederholt entfernt)
   const FILL=new RegExp("^\\s*(?:[,.:;!?\\-–]+|also|okay|ok|äh+m?|ähm|hm+|so|gut|ja|nein|nee|genau|und|aber|dann|jetzt|hier|mal|noch|eben|halt|"+
@@ -527,35 +720,57 @@ function parseVoice(text){
   if(title.length>60){ const c=title.slice(0,60); title=c.slice(0,Math.max(c.lastIndexOf(" "),30)).replace(/[\s,]+$/,"")+" …"; }
   title = title.charAt(0).toUpperCase()+title.slice(1);
   const note = title.toLowerCase().replace(/\W/g,"") !== orig.toLowerCase().replace(/\W/g,"") && orig.length > title.length+8 ? orig : "";
-  return {project, text:title, due, note, explicit:found};
+  return {project, text:title, due, note, explicit:found, prio:fp.prio, time:ft?ft.time:null, repeat:fr?fr.rep:null};
 }
 
 let fromVoice = false;
 $("form").addEventListener("submit", async e=>{
   e.preventDefault();
-  const raw = $("inp").value; if(!raw.trim()) return;
+  const eingabe = $("inp").value; if(!eingabe.trim()) return;
+  const raw = selbstKorrektur(eingabe);
   const whole = parseVoice(raw), parts = splitVoice(raw);
-  const list = parts.length>1 ? parts.map(p=>{ const pv=parseVoice(p); if(!pv.explicit && whole.explicit) pv.project=whole.project; if(!pv.note) pv.note=""; return pv; }) : [whole];
+  const list = parts.length>1 ? parts.map(p=>{ const pv=parseVoice(p); if(!pv.explicit && whole.explicit) pv.project=whole.project; return pv; }) : [whole];
   $("inp").value = "";
   const voice = fromVoice; fromVoice = false;
-  let ok=true;
-  for(const {project,text,due,note} of list){
-    const t = {text, project, due, note: list.length>1 ? (note||raw) : note, done:false, created:Date.now()};
+  let ok=true; const neu=[];
+  for(const {project,text,due,note,prio,time,repeat} of list){
+    const t = {id:uid(), text, project, due, note, done:false, created:Date.now()};
+    if(prio) t.prio=prio; if(time) t.time=time; if(repeat) t.repeat=repeat;
     if(voice) t.voice = true;
-    ok = await write(()=>col.add(t)) && ok;
+    if(await write(()=>col.add(t))) neu.push(t.id); else ok=false;
   }
-  const lbl = x => "„"+P[x.project].name+"“: "+x.text+(x.due?" · "+dueLabel(x.due):"");
-  $("hint").textContent = list.length>1 ? list.length+" Aufgaben gespeichert – "+list.map(x=>x.text+(x.due?" ("+dueLabel(x.due)+")":"")).join(", ") : "Gespeichert in "+lbl(list[0]);
-  if(!ok) $("inp").value = raw;
+  showRes(voice ? neu : []);
+  const lbl = x => "„"+P[x.project].name+"“: "+x.text+(metaText(x)?" · "+metaText(x):"");
+  $("hint").textContent = list.length>1 ? list.length+" Aufgaben gespeichert – "+list.map(x=>x.text+(metaText(x)?" ("+metaText(x)+")":"")).join(", ") : "Gespeichert in "+lbl(list[0]);
+  if(!ok) $("inp").value = eingabe;
   else if(P[view] && list.some(x=>x.project!==view)){ view="alle"; store.set("view",view); render(); }
 });
+
+// Nach dem Sprechen: zeigt, was gespeichert wurde. Antippen = ändern, ✕ = wieder löschen.
+let resIds=[], resT=null;
+function showRes(ids){
+  resIds=ids; clearTimeout(resT);
+  if(ids.length) resT=setTimeout(()=>showRes([]),20000);
+  renderRes();
+}
+function renderRes(){
+  const l=resIds.map(id=>tasks.find(t=>t.id===id)).filter(Boolean);
+  $("res").hidden=!l.length;
+  $("res").innerHTML=l.length?`<div class="reshead">Gespeichert – antippen zum Ändern<button type="button" data-resclose aria-label="Schliessen">Fertig</button></div>`+
+    l.map(t=>`<div class="resrow" style="--c:${(P[t.project]||P.privat).color}"><button type="button" class="rt" data-edit="${t.id}">${esc(t.text)}<small>${esc([(P[t.project]||P.privat).name,PRIO[t.prio||0]&&t.prio?PRIO[t.prio]:"",metaText(t)].filter(Boolean).join(" · "))}</small></button><button type="button" class="rx" data-resdel="${t.id}" aria-label="Löschen">✕</button></div>`).join(""):"";
+}
 
 let lastDone=null, toastTimer=null;
 async function toggleDone(id){
   const t = tasks.find(x=>x.id===id); if(!t) return;
+  if(t.repeat && !t.done){
+    const alt=t.due||null, due=nextDue(t);
+    if(await write(()=>col.doc(id).update({due}))){ lastDone={id,p:{due:alt}}; showToast("Erledigt ✓ Wieder am "+dueLabel(due)); }
+    return;
+  }
   const done = !t.done;
   const ok = await write(()=>col.doc(id).update({done, doneAt: done?Date.now():null}));
-  if(ok && done){ lastDone=id; showToast("Erledigt ✓"); }
+  if(ok && done){ lastDone={id,p:{done:false,doneAt:null}}; showToast("Erledigt ✓"); }
 }
 function showToast(msg, undo=true){
   $("toastMsg").textContent=msg; $("undo").hidden=!undo; $("toast").classList.add("show");
@@ -563,7 +778,7 @@ function showToast(msg, undo=true){
 }
 $("undo").onclick = async ()=>{
   $("toast").classList.remove("show");
-  if(lastDone) await write(()=>col.doc(lastDone).update({done:false, doneAt:null}));
+  if(lastDone) await write(()=>col.doc(lastDone.id).update(lastDone.p));
   lastDone=null;
 };
 async function clearDone(){
@@ -572,10 +787,11 @@ async function clearDone(){
 }
 
 /* ---------- Bearbeiten ---------- */
+let editPrio=0, editRep=null;
 let editProject=null, editDue=null, editMonth=new Date();
 function openEdit(id){
   const t = tasks.find(x=>x.id===id); if(!t) return;
-  editing=id; editProject=t.project; editDue=t.due||null;
+  editing=id; editPrio=t.prio||0; editRep=t.repeat||null; $("etime").value=t.time||""; renderEditExtra(); editProject=t.project; editDue=t.due||null;
   editMonth = editDue ? new Date(editDue+"T12:00") : new Date(); editMonth.setDate(1);
   $("enote").hidden=!t.note; $("enote").innerHTML=t.note?"<b>Gesprochen</b>"+esc(t.note):"";
   $("etext").value=t.text; renderEditPick(); renderEditDate(); $("sheetbg").classList.add("show");
@@ -583,6 +799,18 @@ function openEdit(id){
 function renderEditPick(){
   $("epick").innerHTML = PROJECTS.map(p=>`<button type="button" class="${editProject===p.id?"on":""}" data-ep="${p.id}" style="--c:${p.color}">${p.name}</button>`).join("");
 }
+const REPS=[["","Einmalig"],["d1","Täglich"],["w1","Wöchentlich"],["w2","Alle 2 Wochen"],["m1","Monatlich"],["y1","Jährlich"]];
+function renderEditExtra(){
+  $("eprio").innerHTML=PRIO.map((l,i)=>`<button type="button" class="${editPrio===i?"on":""}" data-pr="${i}">${l}</button>`).join("");
+  const k=editRep?editRep.u+editRep.n:"", opts=REPS.some(x=>x[0]===k)?REPS:[...REPS,[k,repLabel(editRep)]];
+  $("erep").innerHTML=opts.map(([v,l])=>`<button type="button" class="${k===v?"on":""}" data-er="${v}">${l}</button>`).join("");
+}
+$("eprio").addEventListener("click",e=>{ const b=e.target.closest("[data-pr]"); if(b){ editPrio=Number(b.dataset.pr); renderEditExtra(); } });
+$("erep").addEventListener("click",e=>{ const b=e.target.closest("[data-er]"); if(!b) return; const v=b.dataset.er;
+  if(!v) editRep=null; else if(!editRep || editRep.u+editRep.n!==v) editRep={u:v[0],n:Number(v.slice(1))};
+  if(editRep && !editDue) editDue=todayIso();
+  renderEditExtra(); renderEditDate(); });
+$("etimex").onclick=()=>{ $("etime").value=""; };
 function renderEditDate(){
   const opts=[["","Kein Datum"],[todayIso(),"Heute"],[iso(addDays(new Date(),1)),"Morgen"],[nextMonday(),"Nächste Woche"]];
   $("equick").innerHTML = opts.map(([v,l])=>`<button type="button" class="${(editDue||"")===v?"on":""}" data-eq="${v}">${l}</button>`).join("");
@@ -604,17 +832,24 @@ $("esave").onclick=async()=>{
   const id=editing, text=$("etext").value.trim(); closeEdit();
   const t = tasks.find(x=>x.id===id);
   const gelernt = t && t.voice && text ? lerne(t.text, text) : [];
-  if(id && text) await write(()=>col.doc(id).update({text, project:editProject, due:editDue}));
+  if(id && text){
+    let time=$("etime").value||null, due=editDue, repeat=due?editRep:null;
+    if(time && !due) due=todayIso();
+    // Fester Monatstag gilt nicht mehr, wenn das Datum von Hand geändert wurde
+    if(repeat && repeat.day && t && due!==t.due) repeat={u:repeat.u,n:repeat.n};
+    if(repeat && (repeat.u==="m"||repeat.u==="y") && !repeat.day) repeat={...repeat, day:Number(due.slice(8))};
+    await write(()=>col.doc(id).update({text, project:editProject, due, time, repeat, prio:editPrio}));
+  }
   if(gelernt.length) showToast("Gemerkt: "+gelernt.map(([a,b])=>a+" → "+b).join(", "), false);
 };
 $("edel").onclick=async()=>{ const id=editing; closeEdit(); if(id) await write(()=>col.doc(id).delete()); };
 
 /* ---------- Speicher: alles nur auf diesem Gerät ---------- */
 const DKEY="dafar-tasks";
-function persist(){ try{ localStorage.setItem(DKEY, JSON.stringify(tasks)); }catch(e){ throw e; } render(); }
+function persist(){ localStorage.setItem(DKEY, JSON.stringify(tasks)); render(); renderRes(); }
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 col = {
-  add: async d=>{ tasks.push({id:uid(), ...d}); persist(); },
+  add: async d=>{ tasks.push({id:uid(), ...d}); try{ persist(); }catch(e){ tasks.pop(); render(); throw e; } },
   doc: id=>({
     update: async p=>{ const t=tasks.find(x=>x.id===id); if(t){ Object.assign(t,p); persist(); } },
     delete: async ()=>{ tasks=tasks.filter(x=>x.id!==id); persist(); },
@@ -657,7 +892,7 @@ render();
   let nativeOk=false; try{ nativeOk = !!(NV && NV.available()); }catch(e){}
   if(nativeOk){
     mic.hidden=false;
-    hint("🎤 antippen und frei sprechen, z. B. „Bauchtasche abholen, morgen, privat“. Mehrere Aufgaben mit „und dann“ trennen.");
+    hint("🎤 antippen und frei sprechen, z. B. „Milch kaufen und morgen um 14 Uhr Chef anrufen, dringend“.");
     window.dafarVoiceResult=(text,err)=>{
       setState("idle");
       text=String(text||"").trim().replace(/[.!]+$/,"");
@@ -676,7 +911,7 @@ render();
     });
   } else if(navigator.mediaDevices && window.MediaRecorder){
     mic.hidden=false;
-    hint("🎤 antippen und frei sprechen, z. B. „Bauchtasche abholen, morgen, privat“. Mehrere Aufgaben mit „und dann“ trennen. Tipp: Mit der App „FUTO Voice Input“ wird die Erkennung viel besser, ebenfalls ohne Internet.");
+    hint("🎤 antippen und frei sprechen, z. B. „Milch kaufen und morgen um 14 Uhr Chef anrufen, dringend“. Tipp: Mit der App „FUTO Voice Input“ wird die Erkennung viel besser, ebenfalls ohne Internet.");
   } else hint("Tipp: Sag zuerst „Arbeit“, „Privat“ oder „Schule“.");
 
   async function begin(){
@@ -745,7 +980,9 @@ function renderKorr(){
   $("klist").innerHTML = e.length ? e.map(([f,r])=>`<div class="krow"><span>${esc(f)}</span><span>→</span><b>${esc(r)}</b><button class="x" data-kdel="${esc(f)}" aria-label="Entfernen">✕</button></div>`).join("")
     : `<div class="kinfo">Noch keine Wörter.</div>`;
 }
-$("korrBtn").onclick=()=>{ renderKorr(); $("ksheetbg").classList.add("show"); };
+$("korrBtn").onclick=()=>{ renderKorr();
+  let futo=false; try{ futo=!!(window.DafarVoice && window.DafarVoice.available()); }catch(e){}
+  $("kstatus").innerHTML = futo ? "Spracherkennung: <b>FUTO Voice Input</b> ✓" : "Spracherkennung: <b>eingebaut (einfach)</b>. Mit der App FUTO Voice Input versteht dich Da far deutlich besser."; $("ksheetbg").classList.add("show"); };
 $("kclose").onclick=()=>$("ksheetbg").classList.remove("show");
 $("ksheetbg").addEventListener("click",e=>{ if(e.target.id==="ksheetbg") $("ksheetbg").classList.remove("show"); });
 $("klist").addEventListener("click",e=>{ const b=e.target.closest("[data-kdel]"); if(b){ delete korr[b.dataset.kdel]; saveKorr(); renderKorr(); } });
